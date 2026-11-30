@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- V2.8.169 UPLOAD BUILD: Cloud reads are paginated; full backup is Admin-only; stable backup paging. Base: V2.8.168. -->
+<!-- V2.8.170: Added a dedicated home-header Cloud Refresh action; manual refresh keeps the active branch and date/month filters. Base: V2.8.169. -->
 <!-- saved from url=(0075)https://fozanprintingpress-786.github.io/fozanpress/?utm_source=chatgpt.com -->
 <html lang="en" dir="ltr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 
@@ -3218,7 +3218,7 @@ body.invoice-workspace-active #billGeneratorPanel .bill-panel-toggle{display:non
     <button class="primary mutation-control" type="button" onclick="openReceivePayment()">＋ Payment Received</button>
     <button class="danger mutation-control" onclick="newExpense()">＋ Add Expense</button>
     <button class="primary mutation-control" onclick="exportData()">⬇ Backup</button>
-    <button class="muted mutation-control" onclick="importData()">⬆ Restore</button><button class="muted" onclick="cloudLoad()">↻ Refresh Cloud</button>
+    <button class="muted mutation-control" onclick="importData()">⬆ Restore</button><button class="muted" onclick="manualCloudRefresh(this)">↻ Refresh Cloud</button>
     <label for="branchSelector" style="font-weight:bold;align-self:center">Shop / Branch:</label>
     <select id="branchSelector" onchange="changeBranch(this.value)" style="width:auto;min-width:190px;margin:0">
       <option value="1">Head Office</option><option value="2">Bahria Enclave Office</option><option value="all">Combined Report — Both Offices</option>
@@ -3231,7 +3231,7 @@ body.invoice-workspace-active #billGeneratorPanel .bill-panel-toggle{display:non
     <button class="fp-action fp-action-red" type="button" onclick="newExpense()">▤ <span>+ Add Expense</span></button>
     <button class="fp-action fp-action-light" type="button" onclick="exportData()">☁ <span>Backup</span></button>
     <button class="fp-action fp-action-light" type="button" onclick="importData()">↻ <span>Restore</span></button>
-    <button class="fp-action fp-action-light" type="button" onclick="cloudLoad()">⟳ <span>Refresh</span></button>
+    <button class="fp-action fp-action-light" type="button" onclick="manualCloudRefresh(this)">⟳ <span>Refresh</span></button>
   </section>
   <section class="fp-kpi-grid" aria-label="Business overview">
     <div class="fp-kpi fp-kpi-sales"><span class="fp-kpi-icon">🛒</span><div><small>Total Sales</small><strong id="fpKpiSales">Rs. 0</strong><em id="fpKpiSalesTrend">This Month</em></div></div>
@@ -4670,6 +4670,65 @@ async function cloudLoad(){
     return false;
   }
 }
+
+// V2.8.170: Manual cloud refresh for the home header and quick-action controls.
+// Keep the selected branch, date, month, and summary mode while cloud data reloads.
+let fozanManualCloudRefreshBusy=false;
+async function manualCloudRefresh(button){
+  if(fozanManualCloudRefreshBusy)return false;
+  if(!currentUserRole){alert('Please sign in before refreshing cloud data.');return false;}
+  if(!CLOUD_ENABLED || !supabaseClient){cloudStatus('Cloud connection is not available.');return false;}
+
+  const dateEl=document.getElementById('summaryDate');
+  const monthEl=document.getElementById('summaryMonth');
+  const keepDate=dateEl?dateEl.value:'';
+  const keepMonth=monthEl?monthEl.value:'';
+  const keepMode=summaryMode;
+  const keepBranch=activeBranch;
+  const originalHtml=button?button.innerHTML:'';
+  fozanManualCloudRefreshBusy=true;
+  if(button){
+    button.disabled=true;
+    button.classList.add('is-loading');
+    button.setAttribute('aria-busy','true');
+    button.innerHTML='<span aria-hidden="true">⟳</span><span>Refreshing...</span>';
+  }
+  cloudStatus('Refreshing data from cloud...');
+  try{
+    const loaded=await cloudLoad();
+    if(!loaded){
+      cloudStatus('Cloud refresh failed • existing local data kept');
+      return false;
+    }
+    // cloudLoad() selects today's view by default; restore the user's filters.
+    if(dateEl && keepDate)dateEl.value=keepDate;
+    if(monthEl && keepMonth)monthEl.value=keepMonth;
+    if(keepBranch)activeBranch=keepBranch;
+    summaryMode=keepMode;
+    renderDateHistory();
+    renderDashboard();
+    renderSales();
+    renderManagedCustomers();
+    renderInvoiceRegister();
+    if(typeof refreshSavedInvoiceCustomerOptions==='function')refreshSavedInvoiceCustomerOptions();
+    refreshManagementMenuCounts();
+    cloudStatus('Cloud refreshed successfully • latest data loaded',true);
+    return true;
+  }catch(error){
+    console.error('Manual cloud refresh failed:',error);
+    cloudStatus('Cloud refresh failed • existing local data kept');
+    return false;
+  }finally{
+    fozanManualCloudRefreshBusy=false;
+    if(button){
+      button.disabled=false;
+      button.classList.remove('is-loading');
+      button.removeAttribute('aria-busy');
+      button.innerHTML=originalHtml;
+    }
+  }
+}
+
 function stopFozanRealtime(){
   if(fozanRealtimeTimer){clearTimeout(fozanRealtimeTimer);fozanRealtimeTimer=null;}
   if(fozanRealtimePollTimer){clearInterval(fozanRealtimePollTimer);fozanRealtimePollTimer=null;}
@@ -11697,7 +11756,7 @@ function fpGrossSalesFor(filterFn){return visibleSales().filter(x=>filterFn(x.da
 function fpUpdateChart(month){const rows=visibleSales().filter(x=>monthKey(x.date)===month&&['cash','online','credit'].includes(x.type));const bins=[0,0,0,0];rows.forEach(x=>{const d=Number(String(x.date||'').slice(8,10));if(d>0)bins[Math.min(3,Math.floor((d-1)/7))]+=Math.max(0,Number(x.amount||0));});const max=Math.max(1,...bins),labels=['W1','W2','W3','W4'],host=document.getElementById('fpSalesChart');if(!host)return;host.innerHTML='<div class="fp-chart-ylabels"><span>'+money(max)+'</span><span>'+money(max*.75)+'</span><span>'+money(max*.5)+'</span><span>'+money(max*.25)+'</span><span>0</span></div><div class="fp-chart-bars">'+bins.map((v,i)=>'<div class="fp-chart-bar-wrap"><div class="fp-chart-bar" title="'+esc(labels[i]+': '+money(v))+'" style="height:'+Math.max(2,v/max*100)+'%"></div><b>'+labels[i]+'</b></div>').join('')+'</div>';}
 function fpUpdateDashboardPanels(){const date=getSummaryDate(),month=getSummaryMonth(),daily=totals(date),monthly=monthlyTotals(month),gross=fpGrossSalesFor(d=>monthKey(d)===month);const set=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=money(val);};set('fpKpiSales',gross);set('fpKpiCash',monthly.cash+monthly.cashBalancePayment);set('fpKpiOnline',monthly.online);set('fpKpiExpenses',monthly.expenses);set('fpKpiNet',gross-monthly.expenses);set('fpDailyCredit',daily.credit);set('fpDailyExpenses',daily.expenses);set('fpDailyCashOnline',daily.cash+daily.cashBalancePayment+daily.online);set('fpDailyCashHand',daily.cashInHand);set('fpMonthSales',gross);set('fpMonthExpenses',monthly.expenses);set('fpMonthCredit',monthly.credit);set('fpMonthNet',gross-monthly.expenses);const dh=document.getElementById('fpDailyHeading'),mh=document.getElementById('fpMonthHeading');if(dh)dh.textContent=(activeBranch==='all'?'Combined Daily Summary':activeBranch==='2'?'Bahria Enclave Daily Summary':'Daily Summary')+' — '+date;if(mh)mh.textContent=(activeBranch==='all'?'Combined Monthly Summary':activeBranch==='2'?'Bahria Enclave Monthly Summary':'Monthly Summary')+' — '+monthLabel(month);fpUpdateChart(month);}
 function fpArrangeDashboard(){const side=document.querySelector('.side-column'),sidebar=document.querySelector('.fozan-sidebar'),stack=document.querySelector('.right-sidebar-stack');if(side&&sidebar&&stack){side.classList.add('fp-side-column');sidebar.classList.add('fp-fixed-sidebar');stack.classList.add('fp-workspace-stack');}
-const header=document.querySelector('body>header');if(header){const h1=header.querySelector('h1');if(h1)h1.textContent='Business Management System';const titleBlock=header.children[0]?.children[1];if(titleBlock){const line=document.createElement('div');line.className='fp-header-services';line.textContent='Printing  |  Digital  |  Offset  |  Panaflex';titleBlock.appendChild(line);}const branchLabel=document.querySelector('label[for="branchSelector"]'),branchSelect=document.getElementById('branchSelector'),logout=header.querySelector('button[onclick="logoutFozan()"]'),controls=document.createElement('div');controls.className='fp-top-controls';controls.id='fpTopControls';if(branchLabel&&branchSelect){branchLabel.textContent='Branch:';const wrap=document.createElement('div');wrap.className='fp-top-branch';wrap.append(branchLabel,branchSelect);controls.appendChild(wrap);}const date=document.createElement('div');date.className='fp-top-date';date.innerHTML='<span>▦</span><b id="fpTodayDate"></b>';controls.appendChild(date);const bell=document.createElement('div');bell.className='fp-top-bell';bell.textContent='♧';controls.appendChild(bell);const admin=document.createElement('div');admin.className='fp-admin-chip';admin.innerHTML='<span>A</span><b>Admin</b>';controls.appendChild(admin);if(logout)controls.appendChild(logout);header.appendChild(controls);if(typeof updateHeaderUserDisplay==='function')updateHeaderUserDisplay();const d=new Date(),el=document.getElementById('fpTodayDate');if(el)el.textContent=d.toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'});}
+const header=document.querySelector('body>header');if(header){const h1=header.querySelector('h1');if(h1)h1.textContent='Business Management System';const titleBlock=header.children[0]?.children[1];if(titleBlock){const line=document.createElement('div');line.className='fp-header-services';line.textContent='Printing  |  Digital  |  Offset  |  Panaflex';titleBlock.appendChild(line);}const branchLabel=document.querySelector('label[for="branchSelector"]'),branchSelect=document.getElementById('branchSelector'),logout=header.querySelector('button[onclick="logoutFozan()"]'),controls=document.createElement('div');controls.className='fp-top-controls';controls.id='fpTopControls';if(branchLabel&&branchSelect){branchLabel.textContent='Branch:';const wrap=document.createElement('div');wrap.className='fp-top-branch';wrap.append(branchLabel,branchSelect);controls.appendChild(wrap);}const date=document.createElement('div');date.className='fp-top-date';date.innerHTML='<span>▦</span><b id="fpTodayDate"></b>';controls.appendChild(date);const bell=document.createElement('div');bell.className='fp-top-bell';bell.textContent='♧';controls.appendChild(bell);const admin=document.createElement('div');admin.className='fp-admin-chip';admin.innerHTML='<span>A</span><b>Admin</b>';controls.appendChild(admin);const cloudRefresh=document.createElement('button');cloudRefresh.type='button';cloudRefresh.id='fpCloudRefreshButton';cloudRefresh.className='fp-cloud-refresh';cloudRefresh.innerHTML='<span aria-hidden="true">⟳</span><span>Cloud Refresh</span>';cloudRefresh.title='Load the latest saved data from the cloud';cloudRefresh.setAttribute('aria-label','Refresh data from cloud');cloudRefresh.onclick=()=>manualCloudRefresh(cloudRefresh);controls.appendChild(cloudRefresh);if(logout)controls.appendChild(logout);header.appendChild(controls);if(typeof updateHeaderUserDisplay==='function')updateHeaderUserDisplay();const d=new Date(),el=document.getElementById('fpTodayDate');if(el)el.textContent=d.toLocaleDateString('en-US',{month:'short',day:'2-digit',year:'numeric'});}
 const dt=document.getElementById('dailyTitle'),mt=document.getElementById('monthTitle'),dh=document.getElementById('fpDailyHeading'),mh=document.getElementById('fpMonthHeading');if(dt&&dh)dh.textContent=dt.textContent;if(mt&&mh)mh.textContent=mt.textContent;const nav=document.querySelector('.summary-nav-row');if(nav){const target=document.getElementById('fpDailyDateTools');if(target)target.appendChild(nav);}const legacy=dt?.parentElement;if(legacy)legacy.classList.add('fp-legacy-summary-head');const notice=legacy?.nextElementSibling;if(notice&&notice.classList.contains('notice'))notice.classList.add('fp-legacy-notice');const stats=document.getElementById('dailyPrivateStats'),ledger=document.getElementById('dailyPrivateLedger'),privacy=document.getElementById('dailyPrivacyToggle');if(stats)stats.classList.remove('daily-private-hidden');if(ledger)ledger.classList.remove('daily-private-hidden');if(privacy)privacy.innerHTML='▣ &nbsp; Hide Daily Sale &amp; Payment Summary';fpUpdateDashboardPanels();}
 document.addEventListener('DOMContentLoaded',fpArrangeDashboard);
 </script>
@@ -11722,6 +11781,12 @@ body>header>button[onclick="logoutFozan()"]{margin:0!important;background:#f5822
 .fp-top-bell{font-size:22px!important;color:#111827!important;padding:5px 10px!important;border-left:1px solid #e4e8ef!important}
 .fp-admin-chip{display:flex!important;align-items:center!important;gap:8px!important;font-size:12px!important}
 .fp-admin-chip span{width:38px!important;height:38px!important;border-radius:50%!important;display:grid!important;place-items:center!important;background:var(--fp21-orange)!important;color:#fff!important;font-weight:900!important;font-size:18px!important}
+.fp-cloud-refresh{min-height:42px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;padding:9px 14px!important;border:1px solid #ed7414!important;border-radius:10px!important;background:linear-gradient(135deg,#ff8a1d,#e96908)!important;color:#fff!important;font:800 12px Inter,Arial,sans-serif!important;white-space:nowrap!important;cursor:pointer!important;box-shadow:0 4px 12px #f5822028!important;transition:transform .18s,filter .18s,box-shadow .18s!important}
+.fp-cloud-refresh:hover:not(:disabled){filter:brightness(1.05)!important;transform:translateY(-1px)!important;box-shadow:0 6px 15px #f5822038!important}
+.fp-cloud-refresh:focus-visible{outline:3px solid #f5822055!important;outline-offset:2px!important}
+.fp-cloud-refresh:disabled{opacity:.72!important;cursor:wait!important}
+.fp-cloud-refresh.is-loading>span:first-child{display:inline-block!important;animation:fpCloudRefreshSpin .85s linear infinite!important}
+@keyframes fpCloudRefreshSpin{to{transform:rotate(360deg)}}
 .container{max-width:none!important;width:auto!important;margin:12px 12px 20px 276px!important;padding:0!important}
 .main-layout,.main-layout.dues-collapsed{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important}
 .main-left{grid-column:1!important;grid-row:1!important;width:100%!important;min-width:0!important}
