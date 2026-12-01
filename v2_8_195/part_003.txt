@@ -1,0 +1,1000 @@
+#receivePaymentModal .fozan-invoice-allocation-head{padding:10px 13px;background:#f2f6fb;border-bottom:1px solid #dfe6ef}
+#receivePaymentModal .fozan-invoice-allocation-head strong{display:block;color:#1d2b40;font-size:13px}
+#receivePaymentModal .fozan-invoice-allocation-head small{display:block;margin-top:3px;color:#68778a;font-size:11px}
+#receivePaymentModal .fozan-invoice-allocation-list{max-height:180px;overflow:auto}
+#receivePaymentModal .fozan-invoice-allocation-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid #edf1f5;font-size:12px}
+#receivePaymentModal .fozan-invoice-allocation-row:last-child{border-bottom:0}
+#receivePaymentModal .fozan-invoice-allocation-row small{display:block;color:#718096;margin-top:2px}
+#receivePaymentModal .fozan-invoice-allocation-due{font-weight:800;white-space:nowrap;color:#34445b}
+#receivePaymentModal .fozan-invoice-allocation-apply{font-weight:900;white-space:nowrap;color:#16845b}
+#receivePaymentModal .fozan-invoice-allocation-empty{padding:14px;text-align:center;color:#718096;font-size:12px}
+@media(max-width:560px){#receivePaymentModal .fozan-invoice-allocation-row{grid-template-columns:minmax(0,1fr) auto}#receivePaymentModal .fozan-invoice-allocation-apply{grid-column:1/-1}}
+#receivePaymentModal .fozan-payment-history{margin-top:18px;border:1px solid #dfe6ef;border-radius:11px;background:#f8fafc;overflow:hidden}
+#receivePaymentModal .fozan-payment-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:#eef3f9;border-bottom:1px solid #dfe6ef}
+#receivePaymentModal .fozan-payment-history-head strong{display:block;color:#1d2b40;font-size:14px}
+#receivePaymentModal .fozan-payment-history-head small{display:block;margin-top:3px;color:#68778a;font-size:11px}
+#receivePaymentModal .fozan-payment-history-head>span{display:grid;place-items:center;min-width:27px;height:27px;padding:0 7px;border-radius:20px;background:#f58220;color:#fff;font-size:12px;font-weight:800}
+#receivePaymentModal .fozan-payment-history-list{max-height:230px;overflow:auto}
+#receivePaymentModal .fozan-payment-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 13px;border-bottom:1px solid #e7edf4;background:#fff}
+#receivePaymentModal .fozan-payment-history-row:last-child{border-bottom:0}
+#receivePaymentModal .fozan-payment-history-main strong{display:block;color:#26364c;font-size:12px}
+#receivePaymentModal .fozan-payment-history-main small{display:block;margin-top:3px;color:#718096;font-size:10px}
+#receivePaymentModal .fozan-payment-history-amount{font-size:12px;font-weight:900;color:#14804a;white-space:nowrap}
+#receivePaymentModal .fozan-payment-history-mode{display:inline-block;margin-top:3px;padding:2px 6px;border-radius:10px;background:#eaf2ff;color:#275b9b;font-size:9px;font-weight:800}
+#receivePaymentModal .fozan-payment-history-print{border:1px solid #d7e0ea;border-radius:7px;padding:7px 9px;background:#fff;color:#34445b;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
+#receivePaymentModal .fozan-payment-history-empty{padding:18px;text-align:center;color:#718096;font-size:12px}
+@media(max-width:560px){#receivePaymentModal .fozan-payment-history-row{grid-template-columns:minmax(0,1fr) auto}#receivePaymentModal .fozan-payment-history-print{grid-column:1/-1;width:100%}}
+
+#receivePaymentModal .fozan-receive-calculation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:15px}
+#receivePaymentModal .fozan-receive-calculation>div{padding:11px;border:1px solid #e2e7ee;border-radius:9px;background:#f8fafc}
+#receivePaymentModal .fozan-receive-calculation small{display:block;color:#667085;font-size:10px;font-weight:700}
+#receivePaymentModal .fozan-receive-calculation strong{display:block;margin-top:5px;color:#17212b;font-size:15px;overflow-wrap:anywhere}
+#receivePaymentModal .fozan-receive-calculation>div:last-child strong{color:#c62828}
+#receivePaymentModal .fozan-receive-error{min-height:18px;margin-top:9px;color:#c62828;font-size:12px;font-weight:700}
+#receivePaymentModal .fozan-receive-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+#receivePaymentModal .fozan-receive-actions button{min-height:42px}
+#receivePaymentModal .fozan-receive-actions button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:560px){#receivePaymentModal .fozan-receive-grid{grid-template-columns:1fr}#receivePaymentModal .fozan-receive-wide{grid-column:auto}#receivePaymentModal .fozan-receive-calculation{grid-template-columns:1fr}#receivePaymentModal .fozan-receive-head h2{font-size:18px}}
+
+/* V2.8.105 — Receive Payment window visual refinement only; no workflow logic changed. */
+#receivePaymentModal{
+  padding:20px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  backdrop-filter:blur(5px);
+}
+#receivePaymentModal .fozan-receive-box{
+  width:min(1040px,96vw)!important;
+  max-width:1040px!important;
+  height:auto!important;
+  max-height:94vh!important;
+  display:flex!important;
+  flex-direction:column!important;
+  overflow:hidden!important;
+  padding:0!important;
+  border:1px solid #d9e1eb!important;
+  border-top:0!important;
+  border-radius:17px!important;
+  background:#fff!important;
+  box-shadow:0 24px 80px rgba(15,23,42,.30)!important;
+}
+#receivePaymentModal .fozan-receive-head{
+  flex:0 0 auto!important;
+  min-height:82px!important;
+  align-items:center!important;
+  padding:15px 22px!important;
+  background:linear-gradient(110deg,#172536 0%,#243a55 58%,#ed7b12 100%)!important;
+  border-bottom:3px solid #f58220!important;
+}
+#receivePaymentModal .fozan-receive-head small{
+  color:#ffd39f!important;
+  letter-spacing:1.1px!important;
+}
+#receivePaymentModal .fozan-receive-head h2{
+  color:#fff!important;
+  font-size:22px!important;
+  font-weight:850!important;
+}
+#receivePaymentModal .fozan-receive-head p{color:#e5edf6!important}
+#receivePaymentModal .fozan-receive-close{
+  flex:0 0 38px!important;
+  width:38px!important;
+  height:38px!important;
+  display:grid!important;
+  place-items:center!important;
+  border:1px solid rgba(255,255,255,.35)!important;
+  border-radius:9px!important;
+  background:rgba(255,255,255,.14)!important;
+  color:#fff!important;
+  font-size:24px!important;
+  line-height:1!important;
+  transition:background .15s ease,transform .15s ease!important;
+}
+#receivePaymentModal .fozan-receive-close:hover{
+  background:#d93636!important;
+  transform:scale(1.04);
+}
+#receivePaymentModal .fozan-receive-body{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+  padding:20px 24px 16px!important;
+  background:linear-gradient(180deg,#fff 0%,#fbfcfe 100%)!important;
+}
+#receivePaymentModal .fozan-payment-note{
+  margin-bottom:17px!important;
+  border-radius:10px!important;
+  padding:12px 15px!important;
+}
+#receivePaymentModal .fozan-receive-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  column-gap:20px!important;
+  row-gap:15px!important;
+}
+#receivePaymentModal .fozan-receive-grid label{
+  margin-bottom:7px!important;
+  color:#26364b!important;
+  font-size:12px!important;
+  font-weight:800!important;
+}
+#receivePaymentModal .fozan-receive-grid input,
+#receivePaymentModal .fozan-receive-grid select{
+  min-height:44px!important;
+  border:1px solid #cfd8e3!important;
+  border-radius:9px!important;
+  padding:9px 12px!important;
+  font-size:13px!important;
+  box-shadow:0 1px 2px rgba(16,24,40,.04)!important;
+  transition:border-color .15s ease,box-shadow .15s ease!important;
+}
+#receivePaymentModal .fozan-receive-grid input:focus,
+#receivePaymentModal .fozan-receive-grid select:focus{
+  outline:none!important;
+  border-color:#f58220!important;
+  box-shadow:0 0 0 3px rgba(245,130,32,.13)!important;
+}
+#receivePaymentModal .fozan-receive-calculation{
+  gap:12px!important;
+  margin-top:18px!important;
+}
+#receivePaymentModal .fozan-receive-calculation>div{
+  min-height:76px!important;
+  padding:13px 15px!important;
+  border:1px solid #dfe6ef!important;
+  border-radius:11px!important;
+  background:#fff!important;
+  box-shadow:0 3px 10px rgba(15,23,42,.035)!important;
+}
+#receivePaymentModal .fozan-receive-calculation>div:first-child{border-top:3px solid #243a55!important}
+#receivePaymentModal .fozan-receive-calculation>div:nth-child(2){border-top:3px solid #f58220!important}
+#receivePaymentModal .fozan-receive-calculation>div:last-child{border-top:3px solid #15945b!important}
+#receivePaymentModal .fozan-receive-calculation>div:last-child strong{color:#15945b!important}
+#receivePaymentModal .fozan-receive-calculation small{font-size:10px!important;letter-spacing:.1px!important}
+#receivePaymentModal .fozan-receive-calculation strong{font-size:17px!important}
+#receivePaymentModal .fozan-payment-history{
+  margin-top:18px!important;
+  border:1px solid #dce4ee!important;
+  border-radius:12px!important;
+  background:#fff!important;
+  box-shadow:0 3px 12px rgba(15,23,42,.035)!important;
+}
+#receivePaymentModal .fozan-payment-history-head{
+  padding:13px 16px!important;
+  background:#f1f5f9!important;
+}
+#receivePaymentModal .fozan-payment-history-list{max-height:250px!important}
+#receivePaymentModal .fozan-payment-history-row{padding:12px 15px!important}
+#receivePaymentModal .fozan-receive-error{
+  min-height:18px!important;
+  margin-top:8px!important;
+}
+#receivePaymentModal .fozan-receive-actions{
+  position:sticky!important;
+  bottom:-16px!important;
+  z-index:3!important;
+  display:flex!important;
+  justify-content:flex-end!important;
+  align-items:center!important;
+  gap:10px!important;
+  margin:18px -24px -16px!important;
+  padding:13px 24px!important;
+  border-top:1px solid #e3e9f0!important;
+  background:rgba(255,255,255,.97)!important;
+  box-shadow:0 -7px 18px rgba(15,23,42,.045)!important;
+}
+#receivePaymentModal .fozan-receive-actions button{
+  min-width:150px!important;
+  min-height:44px!important;
+  padding:10px 18px!important;
+  border-radius:9px!important;
+  font-size:13px!important;
+  font-weight:800!important;
+  letter-spacing:.1px!important;
+  box-shadow:0 2px 5px rgba(15,23,42,.08)!important;
+}
+#receivePaymentModal .fozan-receive-actions button.success{
+  min-width:235px!important;
+  background:linear-gradient(110deg,#f58220,#e96b08)!important;
+  color:#fff!important;
+  border:1px solid #e96b08!important;
+}
+#receivePaymentModal .fozan-receive-actions button.muted{
+  background:#f1f4f8!important;
+  color:#34445b!important;
+  border:1px solid #d5dde7!important;
+}
+#receivePaymentModal .fozan-receive-actions button:hover:not(:disabled){filter:brightness(.97);transform:translateY(-1px)}
+@media(max-width:700px){
+  #receivePaymentModal{padding:8px!important}
+  #receivePaymentModal .fozan-receive-box{width:98vw!important;max-height:96vh!important}
+  #receivePaymentModal .fozan-receive-body{padding:15px 14px 12px!important}
+  #receivePaymentModal .fozan-receive-actions{margin:15px -14px -12px!important;padding:11px 14px!important}
+  #receivePaymentModal .fozan-receive-grid{grid-template-columns:1fr!important}
+  #receivePaymentModal .fozan-receive-wide{grid-column:auto!important}
+  #receivePaymentModal .fozan-receive-calculation{grid-template-columns:1fr!important}
+  #receivePaymentModal .fozan-receive-actions button,
+  #receivePaymentModal .fozan-receive-actions button.success{min-width:0!important;flex:1 1 auto!important}
+}
+
+
+<!-- Fozan Press V2.2.3: Invoice PDF A4 width and clipping fix -->
+<!-- Fozan Press V2.2.4: PDF top margin and filename fix -->
+<!-- Fozan Press V2.2.5: Prevent duplicate Daily Sale rows when editing invoices -->
+<!-- Fozan Press V2.2.6: Match legacy invoice Daily Sale rows by invoice description -->
+<!-- V2.2.7: Restore Daily Sale & Payment Summary visibility for both branches -->
+
+
+<!-- V2.2.8: Admin-only Reports section -->
+
+<style>
+/* V2.3.6 — Daily Sale Save Button Fix */
+#saleModal .sale-modal-box{width:min(760px,96vw)!important;max-height:94vh!important;border:1px solid #d8e0ea!important;border-radius:16px!important;box-shadow:0 24px 70px rgba(15,23,42,.24)!important}
+#saleModal .sale-modal-titlebar{padding:14px 20px!important;background:linear-gradient(115deg,#172337,#2b405b)!important;border-bottom:4px solid #f58220!important}
+#saleModal .sale-modal-titlebar h2{font-size:18px!important;letter-spacing:.2px}
+#saleModal .sale-modal-content{padding:22px 24px 20px!important;max-height:calc(94vh - 62px)!important;display:grid;grid-template-columns:1fr 1fr;column-gap:18px;row-gap:2px}
+#saleModal .sale-customer-grid{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#saleModal .sale-modal-content>.sale-field,#saleModal .sale-modal-content>.sale-quantity-grid,#saleModal .sale-modal-content>#balanceField,#saleModal .sale-modal-content>#amountField{min-width:0}
+#saleModal .sale-modal-content>.sale-field label{font-size:13px;font-weight:800;color:#26364b;margin-bottom:6px}
+#saleModal .sale-modal-content input,#saleModal .sale-modal-content select{height:43px!important;border:1px solid #cbd5e1!important;border-radius:9px!important;background:#fff!important;font-size:14px!important;padding:9px 12px!important;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+#saleModal .sale-modal-content input:focus,#saleModal .sale-modal-content select:focus{border-color:#f58220!important;outline:3px solid rgba(245,130,32,.13)!important}
+#saleModal .sale-quantity-grid{display:block!important}
+#saleModal .sale-total-display input{font-weight:800!important;color:#0f5132!important;background:#effaf3!important;border-color:#b9e4c8!important}
+#saleModal .sale-type-help{grid-column:1/-1;margin:2px 0 12px!important;padding:10px 12px!important;background:#f5f8fc;border:1px solid #e1e8f0;border-radius:8px;color:#64748b!important}
+#saleModal .sale-modal-actions{display:flex;gap:10px;align-items:center;padding-top:8px;border-top:1px solid #e7edf4}
+#saleModal .sale-modal-actions button{min-width:112px!important;height:40px;border-radius:8px;font-size:14px}
+@media(max-width:650px){#saleModal .sale-modal-content{grid-template-columns:1fr;padding:16px!important}#saleModal .sale-customer-grid{grid-template-columns:1fr;gap:0}}
+</style>
+<style>
+/* V2.2.8 — Reports are Admin-only; hide the menu and block branch access. */
+body.fozan-authenticated:not(.admin-role) .side-link[data-panel="report"]{
+  display:none!important;
+}
+body.fozan-authenticated:not(.admin-role) #side-report{
+  display:none!important;
+}
+</style>
+
+<style>
+/* V2.4.9: Payroll and General Expenses are separate sidebar destinations. */
+#side-expenses .expense-workspace-tabs{display:none!important}
+#side-expenses #staffSalarySection .fpd-new-sidebar .fpd-new-link[onclick*="switchExpenseWorkspace('general')"]{display:none!important}
+</style>
+
+
+<style id="fp-settings-admin-only-v246">
+/* Settings is accessible only from the authenticated Admin dropdown. */
+body.fozan-authenticated:not(.admin-role) .admin-settings-nav,
+body.fozan-authenticated:not(.admin-role) #side-settings,
+body.fozan-authenticated:not(.admin-role) [data-panel="settings"]{
+  display:none!important;
+}
+body.fozan-authenticated.admin-role .admin-settings-nav{
+  display:flex!important;
+}
+</style><style id="fp-expense-modal-layer-fix">
+/* Expense Entry must appear above the legacy Payroll/Expenses workspace. */
+#expenseModal{z-index:10060!important;position:fixed!important}
+</style>
+<style id="fozan-invoice-professional-theme-v250">
+
+/* FOZAN V2.5.0 — Professional orange/black invoice workspace skin.
+   Styling-only layer: keeps all existing invoice fields, IDs and handlers intact. */
+body.invoice-workspace-active #billGeneratorPanel{
+  position:fixed!important;inset:0!important;z-index:10040!important;
+  width:100vw!important;height:100vh!important;min-height:100vh!important;max-width:none!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:auto!important;box-sizing:border-box!important;
+  background:#f1f3f6!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator{
+  width:100%!important;max-width:1680px!important;min-height:100vh!important;margin:0 auto!important;
+  padding:0 22px 28px!important;box-sizing:border-box!important;background:#f1f3f6!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-title{
+  position:sticky!important;top:0!important;z-index:10020!important;
+  display:flex!important;align-items:center!important;gap:14px!important;
+  min-height:82px!important;margin:0 -22px 18px!important;padding:12px 24px!important;
+  border:0!important;border-bottom:4px solid #ff7900!important;border-radius:0!important;
+  background:linear-gradient(105deg,#15191f 0%,#202733 58%,#e96800 100%)!important;
+  box-shadow:0 5px 18px rgba(16,24,40,.20)!important;color:#fff!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-title .bill-icon{
+  flex:0 0 48px!important;width:48px!important;height:48px!important;border-radius:12px!important;
+  display:grid!important;place-items:center!important;background:linear-gradient(135deg,#ff9a20,#ed6500)!important;
+  color:#fff!important;font-size:25px!important;box-shadow:0 4px 12px #ff790044!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-heading{flex:1!important;min-width:180px!important;display:flex!important;align-items:center!important;gap:12px!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-title h3,
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-heading h3{
+  color:#fff!important;font-size:23px!important;font-weight:850!important;letter-spacing:.1px!important;margin:0!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-title p{color:#e5e7eb!important;font-size:12px!important;margin:3px 0 0!important}
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-actions{display:flex!important;align-items:center!important;gap:10px!important;margin-left:auto!important}
+body.invoice-workspace-active #billGeneratorPanel .zoho-draft-btn,
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-save-btn{
+  min-height:42px!important;padding:9px 17px!important;border-radius:9px!important;font-size:13px!important;font-weight:800!important;
+  box-shadow:none!important;white-space:nowrap!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .zoho-draft-btn{background:#fff!important;color:#b94d00!important;border:1px solid #ffd2ae!important}
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-save-btn{background:linear-gradient(110deg,#f06b00,#ff8a00)!important;color:#fff!important;border:1px solid #ffb15f!important}
+body.invoice-workspace-active #billGeneratorPanel .add-invoice-window-controls{display:flex!important;gap:7px!important;margin-left:2px!important}
+body.invoice-workspace-active #billGeneratorPanel .add-invoice-window-btn{width:40px!important;height:40px!important;border-radius:9px!important;background:#303b4a!important;color:#fff!important;border:1px solid #657184!important;font-size:22px!important}
+body.invoice-workspace-active #billGeneratorPanel .add-invoice-window-btn.close{background:#e32936!important;border-color:#ff7b82!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content{
+  display:block!important;width:100%!important;max-width:none!important;margin:0 auto!important;padding:22px!important;
+  border:1px solid #e0e4ea!important;border-radius:16px!important;background:#fff!important;
+  box-shadow:0 8px 26px rgba(16,24,40,.10)!important;box-sizing:border-box!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-builder{
+  display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;box-sizing:border-box!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-builder>label,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content>label{
+  display:block!important;margin:13px 0 5px!important;color:#202733!important;font-size:13px!important;font-weight:800!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-note,
+body.invoice-workspace-active #billGeneratorPanel .bill-custom-toggle{display:none!important}
+body.invoice-workspace-active #billGeneratorPanel .customer-contact-fields,
+body.invoice-workspace-active #billGeneratorPanel .invoice-fields-grid{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px 18px!important;width:100%!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .customer-contact-fields .address-field{grid-column:1/-1!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-customer-autocomplete{width:100%!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content input,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content select,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content textarea{
+  min-height:40px!important;padding:10px 12px!important;border:1px solid #cbd2dc!important;border-radius:8px!important;
+  background:#fff!important;color:#202733!important;font-size:13px!important;box-shadow:inset 0 1px 2px #10182808!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content textarea{min-height:58px!important;resize:vertical!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content input:focus,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content select:focus,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content textarea:focus{outline:0!important;border-color:#f58220!important;box-shadow:0 0 0 3px #f582201c!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header{
+  display:grid!important;grid-template-columns:minmax(250px,2.5fr) minmax(110px,.7fr) minmax(140px,.8fr) minmax(145px,.9fr) 42px!important;
+  margin:20px 0 0!important;border:1px solid #e66a00!important;border-radius:10px 10px 0 0!important;overflow:hidden!important;
+  background:linear-gradient(100deg,#ef6900,#ff8b00)!important;color:#fff!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header span{padding:12px 10px!important;color:#fff!important;font-size:13px!important;font-weight:850!important;border-right:1px solid #ffffff44!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header span:last-child{text-align:center!important;border-right:0!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems{width:100%!important;margin:0!important;max-width:none!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+  display:grid!important;grid-template-columns:minmax(250px,2.5fr) minmax(110px,.7fr) minmax(140px,.8fr) minmax(145px,.9fr) 42px!important;
+  grid-template-rows:minmax(48px,auto) minmax(44px,auto)!important;align-items:stretch!important;
+  margin:0!important;padding:0!important;border:1px solid #d7dee8!important;border-top:0!important;border-radius:0!important;background:#fff!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-desc{grid-column:1!important;grid-row:1!important;min-height:48px!important;height:100%!important;margin:0!important;padding:12px!important;border:0!important;border-right:1px solid #e0e5ec!important;border-radius:0!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-description{grid-column:1!important;grid-row:2!important;min-height:44px!important;height:100%!important;margin:0!important;padding:9px 12px!important;border:0!important;border-top:1px solid #edf0f4!important;border-right:1px solid #e0e5ec!important;border-radius:0!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields{display:contents!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields>div:first-child{grid-column:2!important;grid-row:1 / span 2!important;padding:10px!important;border-right:1px solid #e0e5ec!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields>div:nth-child(2){grid-column:3!important;grid-row:1 / span 2!important;padding:10px!important;border-right:1px solid #e0e5ec!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields label{display:block!important;margin:0 0 5px!important;color:#596579!important;font-size:11px!important;font-weight:800!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-qty,
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-rate{width:100%!important;height:40px!important;min-height:40px!important;margin:0!important;padding:8px!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-line-amount{grid-column:4!important;grid-row:1 / span 2!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:12px!important;background:#fff4e8!important;color:#a94700!important;font-size:14px!important;font-weight:850!important;white-space:nowrap!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-remove-item{grid-column:5!important;grid-row:1 / span 2!important;position:static!important;align-self:center!important;justify-self:center!important;width:30px!important;height:30px!important;margin:0!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-add-item{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-width:210px!important;margin:12px 0 16px!important;padding:10px 17px!important;border:1px solid #ff8b32!important;border-radius:9px!important;background:#fff8f1!important;color:#d65b00!important;font-size:13px!important;font-weight:800!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px 16px!important;max-width:none!important;width:100%!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields>div{min-width:0!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields label{display:block!important;margin:7px 0 4px!important;font-size:12px!important;font-weight:800!important;color:#202733!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-previous-balance-wrap{grid-column:1 / span 2!important;max-width:480px!important}
+body.invoice-workspace-active #billGeneratorPanel #customAddToDailySale{width:18px!important;height:18px!important;min-height:18px!important;accent-color:#f58220!important}
+body.invoice-workspace-active #billGeneratorPanel label:has(#customAddToDailySale){display:flex!important;align-items:center!important;gap:10px!important;margin:12px 0 5px!important;padding:11px 13px!important;border:1px solid #ffbd80!important;border-radius:9px!important;background:#fff5e9!important;color:#222!important;font-weight:800!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px 12px!important;width:100%!important;max-width:none!important;
+  margin:14px 0 16px!important;padding:12px!important;border:1px solid #e3e7ed!important;border-radius:11px!important;background:#f8f9fb!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;min-height:40px!important;padding:9px 12px!important;border:1px solid #e0e4ea!important;border-radius:8px!important;background:#fff!important;font-size:13px!important;color:#273142!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals .grand{border:1px solid #ffb36f!important;background:#fff5e9!important;color:#b94d00!important;font-size:15px!important;font-weight:850!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals .balance{border:1px solid #a8e4bf!important;background:#f0fff5!important;color:#16763b!important;font-size:14px!important;font-weight:850!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillNotes{width:100%!important;min-height:72px!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-generate-btn{min-width:230px!important;margin:14px 0 0!important;padding:13px 24px!important;border:0!important;border-radius:9px!important;background:linear-gradient(110deg,#e96800,#ff8a00)!important;color:#fff!important;font-weight:850!important;box-shadow:0 5px 12px #ed70002b!important}
+@media(min-width:1200px){body.invoice-workspace-active #billGeneratorPanel .customer-contact-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:900px){
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator{padding:0 10px 18px!important}
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator-title{margin:0 -10px 10px!important;padding:10px 12px!important;gap:8px!important;flex-wrap:wrap!important}
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator-title h3{font-size:18px!important}
+ body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-actions{margin-left:0!important}
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator-content{padding:12px!important}
+ body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ body.invoice-workspace-active #billGeneratorPanel .invoice-items-header,
+ body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{grid-template-columns:minmax(150px,2fr) minmax(70px,.8fr) minmax(85px,.9fr) minmax(85px,1fr) 34px!important}
+ body.invoice-workspace-active #billGeneratorPanel .custom-live-totals{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:560px){
+ body.invoice-workspace-active #billGeneratorPanel .customer-contact-fields,
+ body.invoice-workspace-active #billGeneratorPanel .invoice-fields-grid,
+ body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields{grid-template-columns:1fr!important}
+ body.invoice-workspace-active #billGeneratorPanel .custom-live-totals{grid-template-columns:1fr!important}
+ body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-actions{width:100%!important;flex-wrap:wrap!important}
+ body.invoice-workspace-active #billGeneratorPanel .add-invoice-window-controls{margin-left:auto!important}
+}
+
+</style>
+
+<style id="fp-daily-sale-reference-design-v256">
+/* V2.5.7 — Daily Sale visual redesign only. Existing field IDs and business logic are untouched. */
+#saleModal{padding:12px!important;background:rgba(12,18,29,.62)!important;backdrop-filter:blur(5px)!important}
+#saleModal .sale-modal-box{position:relative!important;width:min(1280px,97vw)!important;max-height:94vh!important;overflow:hidden!important;border:2px solid #f58220!important;border-radius:25px!important;background:#fff!important;box-shadow:0 30px 90px rgba(0,0,0,.38)!important}
+#saleModal .sale-modal-titlebar{position:relative!important;min-height:108px!important;padding:15px 22px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;overflow:hidden!important;background:linear-gradient(110deg,#101010 0%,#202020 48%,#f58200 100%)!important;border:0!important;border-bottom:7px solid #f58220!important;color:#fff!important}
+#saleModal .sale-modal-titlebar:after{content:"";position:absolute;right:12%;bottom:-39px;width:38%;height:70px;border-radius:50% 50% 0 0;background:linear-gradient(180deg,#fff 0 48%,#ff8a00 50% 100%);transform:rotate(-7deg);opacity:.95;pointer-events:none}
+#saleModal .fp-sale-brand{position:relative;z-index:1;display:flex;align-items:center;gap:13px;min-width:0;color:#fff}
+#saleModal .fp-sale-brand-mark{display:grid;place-items:center;width:54px;height:54px;border-radius:13px 13px 13px 4px;background:linear-gradient(145deg,#ff9b16,#f05a00);color:#fff;font-size:38px;font-weight:1000;font-style:italic;box-shadow:0 5px 14px #0005}
+#saleModal .fp-sale-brand>span:nth-child(2){display:flex;flex-direction:column;line-height:1}
+#saleModal .fp-sale-brand>span:nth-child(2) strong{font-size:25px;font-weight:950;font-style:italic;letter-spacing:.4px}
+#saleModal .fp-sale-brand>span:nth-child(2) small{font-size:13px;margin-top:5px;color:#eee}
+#saleModal .fp-sale-brand i{height:48px;width:2px;background:#fff9;margin:0 8px}
+#saleModal .fp-sale-heading-icon{display:grid;place-items:center;width:50px;height:50px;border-radius:12px;background:linear-gradient(145deg,#ff9a16,#f05b00);font-size:29px;color:white}
+#saleModal .fp-sale-heading-copy{display:flex;flex-direction:column;gap:5px;white-space:nowrap}
+#saleModal .fp-sale-heading-copy strong{font-size:25px;color:#fff;font-weight:900}
+#saleModal .fp-sale-heading-copy small{font-size:13px;color:#f5f5f5}
+#saleModal .sale-window-controls{position:relative;z-index:2;gap:8px!important}
+#saleModal .sale-window-btn{width:42px!important;height:40px!important;border-radius:10px!important;background:#30343b!important;border:1px solid #ffffff40!important;font-size:23px!important}
+#saleModal .sale-window-close{background:#e71927!important;border-color:#ff6972!important}
+#saleModal .sale-modal-content{position:relative!important;display:grid!important;grid-template-columns:minmax(0,2fr) minmax(300px,1fr)!important;grid-template-rows:auto auto auto auto auto!important;gap:13px 16px!important;padding:16px 20px 20px!important;max-height:calc(94vh - 108px)!important;overflow-y:auto!important;background:linear-gradient(135deg,#fff 0%,#fff 75%,#fff7ed 100%)!important}
+#saleModal .sale-customer-grid{grid-column:1!important;grid-row:1!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:12px 16px!important;padding:17px 17px 12px!important;border:1px solid #e3e8ef!important;border-radius:16px!important;background:#fff!important;box-shadow:0 5px 18px #15223812!important;position:relative!important}
+#saleModal .sale-customer-grid:before{content:"♟  Customer Information";grid-column:1/-1;display:block;margin:-17px -17px 2px;padding:11px 16px;border-radius:15px 15px 0 0;background:linear-gradient(100deg,#f36b00,#ff9b16);color:#fff;font-size:18px;font-weight:900}
+#saleModal .fp-sale-summary{grid-column:2!important;grid-row:1 / span 2!important;align-self:stretch;padding:12px 14px 14px;border:1px solid #e1e6ee;border-radius:17px;background:#fff;box-shadow:0 6px 20px #17233718;min-width:0}
+#saleModal .fp-sale-summary-brand{height:72px;display:flex;align-items:center;justify-content:space-between;padding:10px 15px;border-radius:13px;background:linear-gradient(115deg,#111 0%,#242424 62%,#f58220 63%,#ff9b16 100%);color:#fff;overflow:hidden}
+#saleModal .fp-sale-summary-brand div{display:flex;flex-direction:column;line-height:1.05}
+#saleModal .fp-sale-summary-brand strong{font-size:23px;font-style:italic;font-weight:950}
+#saleModal .fp-sale-summary-brand span:not(.fp-sale-printer){font-size:12px}
+#saleModal .fp-sale-printer{font-size:42px;color:#fff;text-shadow:0 3px 5px #0008}
+#saleModal .fp-sale-summary h3{margin:8px 0 7px;padding:8px 11px;border-radius:9px;background:linear-gradient(90deg,#f36b00,#ff9b16);color:#fff;font-size:17px}
+#saleModal .fp-sale-summary-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;margin:5px 0;border-radius:8px;background:#f4f5f7;color:#202b3d;font-size:13px;font-weight:700}
+#saleModal .fp-sale-summary-row b{padding:3px 8px;border-radius:7px;background:#fff;min-width:88px;text-align:right;font-size:13px}
+#saleModal .fp-sale-summary-total,#saleModal .fp-sale-summary-balance{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding:10px 12px;border-radius:10px;font-weight:900}
+#saleModal .fp-sale-summary-total{background:linear-gradient(100deg,#fff0dc,#ffe0bd);color:#d95700;font-size:15px}
+#saleModal .fp-sale-summary-total b{font-size:21px}
+#saleModal .fp-sale-summary-balance{background:#f0faf3;border:1px solid #bce7c8;color:#187b36;font-size:14px}
+#saleModal .sale-modal-content>.sale-field,#saleModal .sale-modal-content>.sale-quantity-grid{min-width:0;margin:0!important;padding:3px 2px!important}
+#saleModal .sale-modal-content>.sale-field label{display:block!important;margin:0 0 6px!important;color:#171d29!important;font-size:14px!important;font-weight:850!important}
+#saleModal .sale-modal-content input,#saleModal .sale-modal-content select{height:43px!important;border:1px solid #c7ced9!important;border-radius:10px!important;background:#fff!important;color:#172033!important;font-size:14px!important;padding:9px 12px!important;box-shadow:inset 0 1px 2px #00000008!important}
+#saleModal .sale-modal-content input:focus,#saleModal .sale-modal-content select:focus{border-color:#f58220!important;outline:3px solid #f5822020!important}
+#saleModal .sale-modal-content>.sale-field:nth-of-type(2){grid-column:1!important;grid-row:2!important}
+#saleModal .sale-modal-content>.sale-quantity-grid{grid-column:2!important;grid-row:2!important;display:block!important}
+#saleModal .sale-modal-content>#amountField{grid-column:1!important;grid-row:3!important}
+#saleModal .sale-modal-content>.sale-field:has(#sType){grid-column:2!important;grid-row:3!important}
+#saleModal .sale-modal-content>.sale-total-display{grid-column:1!important;grid-row:4!important}
+#saleModal .sale-modal-content>#balanceField{grid-column:2!important;grid-row:4!important}
+#saleModal .sale-total-display input{height:66px!important;background:linear-gradient(100deg,#fff0dc,#ffe1c5)!important;border:1px solid #f5c28e!important;color:#e35d00!important;font-size:23px!important;font-weight:950!important}
+#saleModal .sale-type-help{grid-column:1/-1!important;margin:0!important;padding:8px 10px!important;border:1px solid #f1d4ad!important;border-radius:8px!important;background:#fff8ef!important;color:#596579!important}
+#saleModal .sale-modal-actions{grid-column:1/-1!important;grid-row:5!important;display:flex!important;justify-content:center!important;gap:16px!important;padding:12px 0 2px!important;border-top:1px solid #e7edf4!important}
+#saleModal .sale-modal-actions button{min-width:260px!important;height:54px!important;border-radius:13px!important;font-size:18px!important;font-weight:900!important;box-shadow:0 4px 10px #17233720!important}
+#saleModal .sale-modal-actions button.success{background:linear-gradient(110deg,#f58200,#f05b00)!important;border:2px solid #fff!important;outline:1px solid #f58220!important;color:#fff!important}
+#saleModal .sale-modal-actions button.muted{background:linear-gradient(110deg,#f4f5f8,#e4e8ef)!important;border:1px solid #c4ccd8!important;color:#172033!important}
+#saleModal.sale-minimized .sale-modal-box{width:min(760px,96vw)!important;max-height:60px!important}
+#saleModal.sale-maximized .sale-modal-content{max-height:calc(100vh - 125px)!important}
+@media(max-width:850px){#saleModal .sale-modal-content{grid-template-columns:1fr!important;max-height:calc(94vh - 90px)!important;padding:12px!important}#saleModal .sale-customer-grid,#saleModal .fp-sale-summary,#saleModal .sale-modal-content>.sale-field,#saleModal .sale-modal-content>.sale-quantity-grid,#saleModal .sale-modal-content>#amountField,#saleModal .sale-modal-content>#balanceField{grid-column:1!important;grid-row:auto!important}#saleModal .fp-sale-summary{grid-row:auto!important}#saleModal .sale-modal-titlebar{min-height:85px!important;padding:10px 13px!important}#saleModal .fp-sale-brand>span:nth-child(2) strong{font-size:18px}#saleModal .fp-sale-heading-copy strong{font-size:18px}#saleModal .sale-modal-actions button{min-width:0!important;flex:1}}
+@media(max-width:520px){#saleModal .fp-sale-brand i,#saleModal .fp-sale-heading-icon{display:none}#saleModal .sale-customer-grid{grid-template-columns:1fr!important}#saleModal .sale-modal-actions{gap:8px!important}#saleModal .sale-modal-actions button{font-size:14px!important}}
+</style>
+
+
+<style id="fp-saved-customers-professional-v263">
+/* Fozan Press V2.6.3 — Saved Customers list: independent vertical + horizontal scrolling */
+#savedCustomersPrivate{
+  margin-top:18px;
+  padding:18px;
+  background:#f8fafc;
+  border:1px solid #e3e8ef;
+  border-radius:12px;
+  box-shadow:0 4px 14px rgba(15,23,42,.05);
+}
+#savedCustomersPrivate h3{
+  margin:0 0 14px;
+  padding:0 0 11px;
+  color:#243247;
+  font-size:16px;
+  font-weight:750;
+  border-bottom:2px solid #f47b20;
+}
+#savedCustomersPrivate #manageCustomerSearch{
+  width:100%;
+  height:42px;
+  margin:0 0 14px;
+  padding:0 13px;
+  border:1px solid #d7dee8;
+  border-radius:8px;
+  background:#fff;
+  outline:none;
+  box-sizing:border-box;
+}
+#savedCustomersPrivate #manageCustomerSearch:focus{
+  border-color:#f47b20;
+  box-shadow:0 0 0 3px rgba(244,123,32,.12);
+}
+#managedCustomerList{
+  max-height:340px;
+  overflow:auto;
+  border:1px solid #e1e6ed;
+  border-radius:9px;
+  background:#fff;
+  scrollbar-width:thin;
+  scrollbar-color:#aeb8c6 #f0f2f5;
+  overscroll-behavior:contain;
+}
+#managedCustomerList::-webkit-scrollbar{width:10px;height:10px}
+#managedCustomerList::-webkit-scrollbar-track{background:#f0f2f5;border-radius:8px}
+#managedCustomerList::-webkit-scrollbar-thumb{background:#aeb8c6;border:2px solid #f0f2f5;border-radius:8px}
+#managedCustomerList::-webkit-scrollbar-thumb:hover{background:#8794a5}
+#managedCustomerList>div{min-width:100%}
+#managedCustomerList table.admin-data-table{
+  width:100%;
+  min-width:760px;
+  border-collapse:separate;
+  border-spacing:0;
+  font-size:13px;
+}
+#managedCustomerList .admin-data-table th{
+  position:sticky;
+  top:0;
+  z-index:2;
+  padding:13px 12px;
+  background:#fff1e6;
+  color:#783b12;
+  font-weight:750;
+  border-bottom:1px solid #f2c49f;
+  white-space:nowrap;
+}
+#managedCustomerList .admin-data-table td{
+  padding:12px;
+  color:#344054;
+  background:#fff;
+  border-bottom:1px solid #edf0f4;
+  vertical-align:middle;
+}
+#managedCustomerList .admin-data-table tbody tr:nth-child(even) td{background:#fafbfd}
+#managedCustomerList .admin-data-table tbody tr:hover td{background:#fff7f0}
+#managedCustomerList .admin-data-table tbody tr:last-child td{border-bottom:0}
+#managedCustomerList .admin-data-table td:last-child{white-space:nowrap}
+#managedCustomerList .admin-data-table .invoice-view-btn,
+#managedCustomerList .admin-data-table .admin-row-delete{
+  min-width:48px;
+  padding:6px 10px;
+  border-radius:6px;
+  font-weight:650;
+}
+#managedCustomerList .empty{
+  padding:28px 16px;
+  text-align:center;
+  color:#667085;
+}
+@media(max-width:700px){
+  #savedCustomersPrivate{padding:12px}
+  #managedCustomerList{max-height:300px}
+}
+</style>
+
+
+<style id="fozan-top-notification-style">
+#fozanTopNotification{position:fixed;top:22px;left:50%;transform:translate(-50%,-18px);z-index:2147483647;min-width:280px;max-width:min(520px,calc(100vw - 32px));padding:15px 22px;border-radius:10px;background:#172337;color:#fff;border:1px solid #ff8a1d;border-top:4px solid #ff8a1d;box-shadow:0 12px 35px rgba(0,0,0,.32);font:600 14px/1.5 Arial,sans-serif;text-align:center;opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease}
+#fozanTopNotification.show{opacity:1;transform:translate(-50%,0)}
+#fozanTopNotification.success{border-top-color:#20a66a}
+</style>
+
+
+<style id="fozan-payment-modal-v266">
+#receivePaymentModal{padding:22px!important;background:rgba(9,18,32,.68)!important;backdrop-filter:blur(5px)}
+#receivePaymentModal .fozan-receive-box{width:min(760px,96vw)!important;max-height:92vh!important;overflow:auto!important;border:1px solid #d9e0e9!important;border-top:0!important;border-radius:18px!important;background:#fff!important;box-shadow:0 28px 85px rgba(4,12,24,.38)!important}
+#receivePaymentModal .fozan-receive-head{position:sticky;top:0;z-index:4;align-items:center!important;padding:20px 24px!important;background:linear-gradient(115deg,#172337 0%,#263a55 72%,#f58220 72%,#f58220 100%)!important;border:0!important;color:#fff!important}
+#receivePaymentModal .fozan-receive-head small{color:#ffb36d!important;letter-spacing:1.8px!important}
+#receivePaymentModal .fozan-receive-head h2{color:#fff!important;font-size:23px!important;font-weight:800!important}
+#receivePaymentModal .fozan-receive-head p{max-width:520px;color:#dce5ef!important;font-size:12px!important}
+#receivePaymentModal .fozan-receive-close{flex:0 0 38px;width:38px!important;height:38px!important;border:1px solid #ffffff66!important;background:#ffffff16!important;color:#fff!important;font-size:24px!important}
+#receivePaymentModal .fozan-receive-body{padding:22px 24px 24px!important}
+#receivePaymentModal .fozan-payment-note{display:flex;gap:12px;align-items:center;margin:0 0 18px;padding:13px 15px;border:1px solid #f4c18e;border-left:4px solid #f58220;border-radius:11px;background:#fff8f0}
+#receivePaymentModal .fozan-payment-note-icon{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:50%;background:#f58220;color:#fff;font-weight:900}
+#receivePaymentModal .fozan-payment-note strong{display:block;color:#172337;font-size:12px}
+#receivePaymentModal .fozan-payment-note small{display:block;margin-top:3px;color:#596779;font-size:11px;line-height:1.45}
+#receivePaymentModal .fozan-receive-grid{gap:15px 16px!important}
+#receivePaymentModal .fozan-receive-grid label{margin-bottom:7px!important;color:#25354b!important;font-size:11px!important;font-weight:800!important;letter-spacing:.15px}
+#receivePaymentModal .fozan-receive-grid input,#receivePaymentModal .fozan-receive-grid select{min-height:44px!important;border:1px solid #d7dee8!important;border-radius:9px!important;padding:10px 12px!important;font-size:13px!important;box-shadow:0 1px 2px #1018280a}
+#receivePaymentModal .fozan-receive-grid input:focus,#receivePaymentModal .fozan-receive-grid select:focus{outline:0;border-color:#f58220!important;box-shadow:0 0 0 3px #f5822020!important}
+#receivePaymentModal #receiveOutstanding{font-weight:800;color:#172337!important}
+#receivePaymentModal #receiveAmount{border:1.5px solid #f58220!important;background:#fffaf5!important;font-weight:800}
+#receivePaymentModal .fozan-receive-calculation{gap:10px!important;margin-top:19px!important}
+#receivePaymentModal .fozan-receive-calculation>div{padding:14px!important;border:1px solid #e0e6ee!important;border-radius:11px!important;background:#f8fafc!important}
+#receivePaymentModal .fozan-receive-calculation>div:first-child{border-top:3px solid #263a55!important}
+#receivePaymentModal .fozan-receive-calculation>div:nth-child(2){border-top:3px solid #f58220!important}
+#receivePaymentModal .fozan-receive-calculation>div:last-child{border-top:3px solid #16845b!important}
+#receivePaymentModal .fozan-receive-calculation>div:last-child strong{color:#16845b!important}
+#receivePaymentModal .fozan-receive-calculation small{font-size:10px!important;letter-spacing:.1px}
+#receivePaymentModal .fozan-receive-calculation strong{font-size:16px!important}
+#receivePaymentModal .fozan-receive-actions{position:sticky;bottom:-24px;z-index:3;margin:15px -24px -24px!important;padding:15px 24px 18px!important;border-top:1px solid #e5eaf0;background:#fff!important}
+#receivePaymentModal .fozan-receive-actions button.success{background:#f58220!important;border:1px solid #e87513!important;color:#fff!important;font-weight:800!important;border-radius:9px!important;padding:0 20px!important}
+#receivePaymentModal .fozan-receive-actions button.muted{border:1px solid #d5dde7!important;border-radius:9px!important;background:#f8fafc!important;color:#344054!important}
+@media(max-width:560px){#receivePaymentModal .fozan-receive-head{padding:16px!important}#receivePaymentModal .fozan-receive-body{padding:16px!important}#receivePaymentModal .fozan-receive-calculation{grid-template-columns:1fr!important}#receivePaymentModal .fozan-receive-actions{margin:15px -16px -16px!important;padding:13px 16px!important;bottom:-16px}}
+</style>
+
+
+<style id="v272-credit-balance-scroll-fix">
+/* V2.7.2: Keep the complete customer list accessible with its own vertical scrollbar. */
+#side-overdue .outstanding-panel{
+  display:flex!important;
+  flex-direction:column!important;
+  min-height:0!important;
+}
+#side-overdue #overallOutstandingList{
+  display:block!important;
+  width:auto!important;
+  max-height:calc(100vh - 390px)!important;
+  min-height:180px!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  padding:2px 8px 8px 2px!important;
+  scroll-behavior:smooth;
+}
+#side-overdue #overallOutstandingList .outstanding-customer{
+  flex:0 0 auto;
+}
+#side-overdue #overallOutstandingList::-webkit-scrollbar{width:11px}
+#side-overdue #overallOutstandingList::-webkit-scrollbar-track{background:#eef1f5;border-radius:8px}
+#side-overdue #overallOutstandingList::-webkit-scrollbar-thumb{background:#aab4c2;border:2px solid #eef1f5;border-radius:8px}
+#side-overdue #overallOutstandingList::-webkit-scrollbar-thumb:hover{background:#f58220}
+@media(max-height:650px){
+  #side-overdue #overallOutstandingList{max-height:calc(100vh - 330px)!important;min-height:130px!important}
+}
+#side-overdue.outstanding-window-maximized #overallOutstandingList{
+  max-height:calc(100vh - 300px)!important;
+}
+</style>
+
+
+<style id="fozan-invoice-register-stable-window-v282">
+/* V2.8.2: Keep Invoice Management window dimensions stable while searching */
+body.invoices-register-fullscreen #side-invoices .invoice-register-panel{
+  width:min(94vw,1320px)!important;
+  max-width:1320px!important;
+  height:min(72vh,760px)!important;
+  min-height:420px!important;
+  max-height:calc(100vh - 44px)!important;
+  display:flex!important;
+  flex-direction:column!important;
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+}
+body.invoices-register-fullscreen #side-invoices .monthly-dues-content{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  overflow:auto!important;
+}
+body.invoices-register-fullscreen #side-invoices #invoiceRegisterList{
+  min-height:0!important;
+}
+@media(max-width:760px){
+  body.invoices-register-fullscreen #side-invoices .invoice-register-panel{
+    width:calc(100vw - 20px)!important;
+    height:calc(100vh - 20px)!important;
+    min-height:0!important;
+    max-height:calc(100vh - 20px)!important;
+  }
+}
+</style>
+<script id="fozan-invoice-search-clear-on-action-v2812">
+/* V2.8.18: Clear Invoice Management search after any invoice action is clicked. */
+document.addEventListener('click',function(event){
+  const button=event.target && event.target.closest
+    ? event.target.closest('#invoiceRegisterList button') : null;
+  if(!button)return;
+  const search=document.getElementById('invoiceSearch');
+  if(search && search.value){
+    search.value='';
+    if(typeof renderInvoiceRegister==='function') renderInvoiceRegister();
+  }
+},true);
+</script>
+
+
+<style id="fozan-daily-sales-search-left-v283">
+/* Daily Sales: keep title and customer search together on the left */
+#dailyPrivateLedger > div:first-child{
+  justify-content:flex-start!important;
+  align-items:center!important;
+}
+#dailyPrivateLedger > div:first-child > div:first-child{
+  order:0!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:14px!important;
+  flex-wrap:wrap!important;
+}
+#dailyPrivateLedger > div:first-child > div:nth-child(3){
+  order:1!important;
+  margin:0 auto 0 0!important;
+}
+#dailyPrivateLedger > div:first-child > div:nth-child(2){
+  order:2!important;
+  margin-left:auto!important;
+}
+@media(max-width:900px){
+  #dailyPrivateLedger > div:first-child > div:nth-child(2){
+    margin-left:0!important;
+  }
+}
+</style>
+<script id="fozan-daily-sales-search-auto-clear-v283">
+/* Clear Daily Sales customer search after an explicit customer/history selection,
+   without re-rendering the ledger and losing the selected customer statement. */
+document.addEventListener('click',function(event){
+  const target=event.target;
+  if(!target || !target.closest)return;
+  const button=target.closest('#salesLedger button');
+  if(!button)return;
+  const action=button.getAttribute('onclick')||'';
+  const isCustomerPick=/renderCompleteCustomerHistory\s*\(/.test(action);
+  const isHistoryAction=/viewCustomerHistoryInvoice\s*\(|editCustomerHistoryInvoice\s*\(|viewSavedInvoice\s*\(|editSavedInvoice\s*\(|receivePaymentForInvoice\s*\(/.test(action);
+  if(!isCustomerPick && !isHistoryAction)return;
+  const search=document.getElementById('search');
+  if(search)search.value='';
+},true);
+</script>
+
+<style id="fozan-admin-received-summary-style">#adminCashReceivedStat,#adminOnlineReceivedStat{display:block}</style>
+<style id="fozan-head-office-summary-privacy-fix">
+/* Head Office only: hide the full dashboard and daily/payment summary.
+   Use ID-level selectors to override later dashboard display rules. */
+body.fp-head-office-summary-hidden .fp-kpi-grid,
+body.fp-head-office-summary-hidden .fp-summary-grid,
+body.fp-head-office-summary-hidden #dailyPrivateStats,
+body.fp-head-office-summary-hidden #dailyPrivateLedger{
+  display:none!important;
+}
+</style>
+<style id="fp-daily-sales-one-line-style">
+/* V2.8.62: force every Daily Sales control into one straight horizontal row */
+#dailyPrivateLedger .fp-daily-sales-toolbar{
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  align-items:center!important;justify-content:flex-start!important;
+  gap:6px!important;width:100%!important;min-width:0!important;
+  padding:9px 10px!important;margin:0 0 12px!important;
+  overflow-x:auto!important;white-space:nowrap!important;
+  background:#f7f9fb;border:1px solid #e5eaf0;border-radius:12px;
+}
+#dailyPrivateLedger .fp-daily-sales-toolbar>*{
+  display:flex!important;flex:0 0 auto!important;align-items:center!important;
+  flex-wrap:nowrap!important;margin-top:0!important;margin-bottom:0!important;
+  white-space:nowrap!important;
+}
+#dailyPrivateLedger .fp-daily-sales-toolbar .fp-daily-sales-title{
+  display:block!important;width:auto!important;margin:0 5px 0 0!important;
+  font-size:18px!important;line-height:1.2!important;
+}
+#dailyPrivateLedger .fp-daily-sales-toolbar .fp-daily-search{
+  flex:0 0 265px!important;width:265px!important;min-width:265px!important;
+  display:flex!important;flex-direction:row!important;gap:5px!important;
+}
+#dailyPrivateLedger .fp-daily-sales-toolbar .fp-daily-search input{
+  display:block!important;flex:1 1 auto!important;width:200px!important;
+  min-width:0!important;margin:0!important;padding:8px!important;font-size:11px!important;
+}
+#dailyPrivateLedger .fp-daily-sales-toolbar .fp-daily-date-nav{
+  display:flex!important;flex:0 0 auto!important;flex-direction:row!important;gap:5px!important;
+}
+#dailyPrivateLedger .fp-daily-sales-toolbar .fp-daily-filter-label{
+  display:flex!important;flex:0 0 auto!important;flex-direction:row!important;
+  align-items:center!important;gap:4px!important;margin:0!important;
+  font-size:11px!important;white-space:nowrap!important;
+}
+#dailyPrivateLedger .fp-daily-sales-toolbar .fp-daily-filter-label input{
+  display:block!important;width:112px!important;min-width:112px!important;
+  max-width:112px!important;margin:0!important;padding:7px 5px!important;font-size:11px!important;
+}
+#dailyPrivateLedger .fp-daily-sales-toolbar .fp-toolbar-btn{
+  display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;
+  justify-content:center!important;width:auto!important;min-width:0!important;
+  margin:0!important;padding:8px 9px!important;font-size:11px!important;
+  line-height:1.15!important;white-space:nowrap!important;
+}
+@media(max-width:1100px){
+ #dailyPrivateLedger .fp-daily-sales-toolbar{gap:5px!important;padding:7px!important}
+ #dailyPrivateLedger .fp-daily-sales-toolbar .fp-daily-search{flex-basis:210px!important;width:210px!important;min-width:210px!important}
+ #dailyPrivateLedger .fp-daily-sales-toolbar .fp-daily-filter-label input{width:100px!important;min-width:100px!important}
+ #dailyPrivateLedger .fp-daily-sales-toolbar .fp-toolbar-btn{padding:7px 7px!important;font-size:10px!important}
+}
+</style>\n<meta name="fozan-build" content="V2.8.105 - Branch-wise Quotations"><!-- V2.8.105: quotations are filtered by branch role / admin branch selector. -->
+
+<style id="fozan-payroll-window-center-fit-v2890">
+/* V2.8.105 — center payroll workspace; keep scrolling inside the content pane only. */
+#side-expenses.side-view.active{
+  position:fixed!important;inset:0!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  padding:12px!important;overflow:hidden!important;
+}
+#side-expenses.side-view.active>.payroll-panel{
+  box-sizing:border-box!important;
+  width:min(1500px,97vw)!important;max-width:1500px!important;
+  height:94vh!important;max-height:94vh!important;min-height:0!important;
+  margin:0 auto!important;padding:10px!important;
+  display:flex!important;flex-direction:column!important;
+  overflow:hidden!important;border-radius:15px!important;
+}
+#side-expenses .expenses-window-head,
+#side-expenses .expense-workspace-tabs{flex:0 0 auto!important}
+#side-expenses #staffSalarySection,
+#side-expenses #generalExpenseSection{
+  flex:1 1 auto!important;min-height:0!important;overflow:hidden!important;
+}
+#side-expenses .fpd-new-layout{
+  height:100%!important;min-height:0!important;
+  grid-template-columns:205px minmax(0,1fr)!important;
+  gap:12px!important;align-items:stretch!important;
+}
+#side-expenses .fpd-new-sidebar{
+  position:relative!important;top:auto!important;
+  min-height:0!important;height:100%!important;
+}
+#side-expenses .fpd-new-main{
+  min-height:0!important;height:100%!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  padding:0 5px 8px 0!important;scrollbar-gutter:stable;
+}
+#side-expenses .fpd-new-topbar{padding:10px 14px!important;margin-bottom:8px!important}
+#side-expenses .fpd-new-topbar h2{font-size:20px!important}
+#side-expenses .fpd-new-kpis{gap:7px!important;margin-bottom:8px!important}
+#side-expenses .fpd-new-kpis>div{padding:8px 10px!important}
+#side-expenses .payroll-branch-head{margin-top:7px!important}
+#side-expenses .payroll-summary{gap:7px!important;margin:8px 0!important}
+#side-expenses .payroll-summary>div{padding:8px 10px!important}
+#side-expenses .payroll-form-grid{gap:7px 10px!important}
+#side-expenses .payroll-form-grid input,
+#side-expenses .payroll-form-grid select{height:36px!important;margin:3px 0 5px!important;padding:7px 9px!important}
+#side-expenses #staffSalarySection .payroll-note{margin:5px 0!important}
+#side-expenses #staffSalarySection .payroll-table-wrap{max-height:190px!important;overflow:auto!important}
+#side-expenses .fpd-new-section{scroll-margin-top:8px!important}
+@media(max-width:850px){
+  #side-expenses.side-view.active{padding:6px!important}
+  #side-expenses.side-view.active>.payroll-panel{width:99vw!important;height:97vh!important;max-height:97vh!important}
+  #side-expenses .fpd-new-layout{grid-template-columns:1fr!important}
+  #side-expenses .fpd-new-sidebar{height:auto!important;min-height:0!important}
+  #side-expenses .fpd-new-main{height:auto!important;overflow-y:auto!important}
+}
+</style>
+
+
+<style id="fozan-payroll-window-center-fit-v2891">
+/* V2.8.105 — final payroll viewport alignment and compact fit */
+#side-expenses.side-view.active{
+  position:fixed!important;inset:0!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  padding:3vh 3vw!important;overflow:hidden!important;
+}
+#side-expenses.side-view.active>.payroll-panel{
+  box-sizing:border-box!important;
+  width:min(1320px,94vw)!important;max-width:1320px!important;
+  height:90vh!important;max-height:90vh!important;min-height:0!important;
+  margin:auto!important;padding:10px!important;
+  display:flex!important;flex-direction:column!important;
+  overflow:hidden!important;border-radius:16px!important;
+}
+#side-expenses .expenses-window-head,
+#side-expenses .expense-workspace-tabs{flex:0 0 auto!important}
+#side-expenses #staffSalarySection,
+#side-expenses #generalExpenseSection{flex:1 1 auto!important;min-height:0!important;overflow:hidden!important}
+#side-expenses .fpd-new-layout{height:100%!important;min-height:0!important;align-items:stretch!important}
+#side-expenses .fpd-new-sidebar{position:relative!important;top:auto!important;height:100%!important;min-height:0!important}
+#side-expenses .fpd-new-main{height:100%!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding:0 5px 10px 0!important}
+@media(max-width:760px){
+ #side-expenses.side-view.active{padding:1vh 1vw!important}
+ #side-expenses.side-view.active>.payroll-panel{width:98vw!important;height:96vh!important;max-height:96vh!important}
+}
+</style>
+
+<style id="quote-create-panel-styles">
+.quote-create-panel{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:20px 22px;margin:2px 0 18px;border:1px solid #dbe4ee;border-left:5px solid #f58220;border-radius:13px;background:linear-gradient(115deg,#fff8ef 0%,#fff 52%,#f1f7fc 100%);box-shadow:0 5px 18px rgba(18,38,63,.06)}
+.quote-create-intro{display:flex;flex-direction:column;gap:5px;min-width:220px}
+.quote-create-step{font-size:10px;letter-spacing:1.5px;font-weight:800;color:#e87516}
+.quote-create-intro strong{font-size:17px;color:#1c2b40}
+.quote-create-intro small{font-size:12px;color:#68778a}
+.quote-create-actions{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.quote-branch-picker{display:flex;flex-direction:column;gap:6px;min-width:205px}
+.quote-branch-picker span{font-size:11px;font-weight:800;color:#526174}
+.quote-branch-picker select{height:42px;border:1px solid #cbd5e1;border-radius:8px;padding:0 12px;background:#fff;color:#26364b;font-weight:650;min-width:205px;outline:none}
+.quote-branch-picker select:focus{border-color:#f58220;box-shadow:0 0 0 3px rgba(245,130,32,.13)}
+.quote-create-button{height:42px;padding:0 20px;border:0;border-radius:8px;background:#f58220;color:#fff;font-weight:800;letter-spacing:.1px;box-shadow:0 4px 10px rgba(245,130,32,.2);cursor:pointer;transition:.18s}
+.quote-create-button:not(:disabled):hover{background:#df6c0c;transform:translateY(-1px)}
+.quote-create-button:disabled{background:#b8c1cc;box-shadow:none;cursor:not-allowed;opacity:.8}
+.quote-register-filters{margin-top:0}
+@media(max-width:760px){.quote-create-panel{align-items:stretch;flex-direction:column}.quote-create-actions{align-items:stretch;flex-direction:column}.quote-branch-picker,.quote-branch-picker select,.quote-create-button{width:100%}}
+</style>
+<style id="fp-daily-sales-fixed-area-v28118">
+/* Keep the dark-blue Daily Sales results area at a steady size while searching/filtering.
+   Only the results content changes; the panel footprint does not jump. */
+#salesLedger{
+  width:100%!important;
+  min-height:400px!important;
+  height:400px!important;
+  box-sizing:border-box!important;
+  overflow-y:auto!important;
+  overflow-x:auto!important;
+  border-radius:10px!important;
+  background:#17263d!important;
+}
+#salesLedger:empty::before{
+  content:"No matching sales found";
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:400px;
+  color:#dce7f5;
+  font-size:13px;
+}
+#salesLedger table{
+  width:100%!important;
+  min-width:100%!important;
+  margin:0!important;
+}
+</style>
+<style id="fp-daily-sales-compact-action-width-only-v28124">
+#salesLedger .daily-sale-row-actions{gap:3px!important;flex-wrap:nowrap!important;align-items:center!important}
+#salesLedger .daily-sale-row-actions button{padding-left:6px!important;padding-right:6px!important;border-radius:5px!important}
+#salesLedger td.actions{padding-left:5px!important;padding-right:5px!important}
+#salesLedger td.actions .daily-sale-row-actions{min-width:0!important}
+</style>
+
+<style id="fozan-invoice-footer-first-page-fix-v28125">
+@media print{
+  #billContent .fozan-invoice-layout{min-height:0!important;height:auto!important;max-height:none!important}
+  #billContent .fozan-invoice-footer{margin-top:7mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
+  #billContent .fozan-invoice-footer .fozan-footer-address{break-inside:avoid!important;page-break-inside:avoid!important}
+}
+</style>
+<style id="fozan-two-branch-address-columns-v28126">
+#billContent .fozan-invoice-footer{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+ column-gap:12mm!important;
+ row-gap:3px!important;
+ align-items:start!important;
+ text-align:left!important;
+ width:100%!important;
+ box-sizing:border-box!important;
+}
+#billContent .fozan-invoice-footer .fozan-footer-address{
+ min-width:0!important;
+ margin:0!important;
+ font-size:9px!important;
+ line-height:1.45!important;
+ overflow-wrap:anywhere!important;
+}
+#billContent .fozan-invoice-footer .fozan-footer-head-office{grid-column:1!important;text-align:left!important}
+#billContent .fozan-invoice-footer .fozan-footer-bahria{grid-column:2!important;text-align:left!important}
+@media print{
+ #billContent .fozan-invoice-footer{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;column-gap:12mm!important;break-inside:avoid!important;page-break-inside:avoid!important}
+ #billContent .fozan-invoice-footer .fozan-footer-address{break-inside:avoid!important;page-break-inside:avoid!important}
+}
+</style>
+<style>
+.purchase-panel{border-top:4px solid var(--fo-orange)!important;padding:14px!important}.purchase-heading{display:flex;align-items:center;justify-content:space-between}.purchase-heading h2{margin:0 0 3px}.purchase-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}.purchase-summary-grid>div{background:#f6f7f9;border:1px solid #e8ebef;border-radius:10px;padding:12px;min-width:0}.purchase-summary-grid small{display:block;color:#778294;font-size:11px;font-weight:700}.purchase-summary-grid strong{display:block;font-size:17px;color:#202b3d;margin-top:5px;overflow-wrap:anywhere}.purchase-tabs{display:flex;gap:8px;margin:12px 0;border-bottom:1px solid #e8ebef;padding-bottom:8px}.purchase-tabs button{border:1px solid #ddd;background:#fff;border-radius:9px;padding:9px 12px;font-weight:700;cursor:pointer}.purchase-tabs button.active{background:var(--fo-orange);border-color:var(--fo-orange);color:#fff}.purchase-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.purchase-toolbar input,.purchase-toolbar select{flex:1;min-width:150px}.purchase-table-wrap{overflow:auto}.purchase-table-wrap table{width:100%;min-width:850px;border-collapse:collapse}.purchase-table-wrap th,.purchase-table-wrap td{padding:9px 8px;border-bottom:1px solid #e9edf2;text-align:left;font-size:12px;vertical-align:middle}.purchase-table-wrap th{background:#f5f6f8;color:#536071}.purchase-table-wrap .purchase-actions{display:flex;gap:5px;flex-wrap:wrap}.purchase-table-wrap button{padding:5px 8px;font-size:11px;border-radius:6px}.purchase-status{display:inline-block;padding:3px 7px;border-radius:12px;font-size:10px;font-weight:800}.purchase-status.paid{background:#e8f7ee;color:#16804a}.purchase-status.partial{background:#fff3df;color:#9a6500}.purchase-status.unpaid{background:#fdeaea;color:#b3261e}.purchase-empty{padding:22px;text-align:center;color:#7c8795}.purchase-modal-overlay{position:fixed;inset:0;background:#0006;z-index:99999;display:flex;align-items:center;justify-content:center;padding:15px}.purchase-modal{background:#fff;width:min(720px,96vw);max-height:90vh;overflow:auto;border-radius:14px;padding:18px;box-shadow:0 20px 60px #0003}.purchase-modal h3{margin:0 0 12px}.purchase-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.purchase-form-grid label{display:block;font-size:12px;font-weight:700;color:#536071}.purchase-form-grid input,.purchase-form-grid select,.purchase-form-grid textarea{width:100%;margin-top:4px}.purchase-form-grid .wide{grid-column:1/-1}.purchase-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.purchase-modal-actions button{padding:8px 12px}.purchase-payment-history{font-size:11px;color:#6d7887;margin-top:4px}.purchase-balance{color:#b3261e;font-weight:800}.purchase-paid{color:#16804a;font-weight:800}
+@media(max-width:760px){.purchase-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.purchase-form-grid{grid-template-columns:1fr}.purchase-form-grid .wide{grid-column:auto}}
+</style>
+<style id="purchase-professional-design-v148">
+.purchase-professional{overflow:hidden!important;border-radius:18px!important;padding:0!important;background:#fff!important;border:1px solid #e2e6ec!important;box-shadow:0 8px 24px rgba(17,30,48,.08)!important}
+.purchase-hero{position:relative;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:118px;padding:24px 26px;background:linear-gradient(112deg,#fff 0%,#fff 58%,#fff4e8 100%);border-top:5px solid #ff8715;overflow:hidden}
+.purchase-hero:before{content:"";position:absolute;width:430px;height:180px;right:-110px;top:-80px;background:linear-gradient(135deg,#ff8a14,#ffb02e);border-radius:50%;opacity:.14;transform:rotate(-15deg)}
+.purchase-hero-left,.purchase-hero-actions{display:flex;align-items:center;gap:14px;position:relative;z-index:1}.purchase-hero-icon{width:58px;height:58px;display:grid;place-items:center;border-radius:15px;background:linear-gradient(145deg,#ff9a2b,#ed6500);color:#fff;font-size:27px;box-shadow:0 6px 15px #ff8b2035}.purchase-hero h2{margin:0;color:#152237;font-size:25px;font-weight:800}.purchase-hero p{margin:6px 0 0;color:#647184;font-size:13px}.purchase-hero-actions{flex-wrap:wrap;justify-content:flex-end}.purchase-branch-pill{border:1px solid #d8dce3;border-radius:12px;padding:10px 15px;background:#fff;color:#26354a;font-weight:700;font-size:13px}.purchase-back-btn{background:#192333!important;color:#fff!important;border:0!important;border-radius:10px!important;padding:11px 16px!important;font-weight:700!important}.purchase-hero-art{position:absolute;right:190px;bottom:4px;font-size:45px;opacity:.18;filter:grayscale(.2)}
+.purchase-metric-cards{padding:16px 18px 8px!important;gap:12px!important}.purchase-metric{position:relative;overflow:hidden;min-height:96px;border-radius:15px!important;padding:15px 17px 14px 72px!important;border:1px solid!important;box-shadow:0 3px 10px #14203308!important}.purchase-metric:after{content:"";position:absolute;width:120px;height:45px;right:-20px;bottom:-18px;border-radius:60% 60% 0 0;opacity:.18;transform:rotate(-13deg)}.purchase-metric .metric-icon{position:absolute;left:15px;top:17px;width:43px;height:43px;border-radius:50%;display:grid;place-items:center;font-size:23px}.purchase-metric small{display:block;color:#39465a;font-size:12px;font-weight:700;margin-bottom:7px}.purchase-metric strong{font-size:22px;color:#121e30}.purchase-metric.orange{background:#fff7ef;border-color:#ffd7b4!important}.purchase-metric.orange .metric-icon,.purchase-metric.orange:after{background:#ff8b19;color:#ff8b19}.purchase-metric.green{background:#f1fff7;border-color:#c9f1d9!important}.purchase-metric.green .metric-icon,.purchase-metric.green:after{background:#17b55b;color:#17b55b}.purchase-metric.blue{background:#f1f8ff;border-color:#c8e2ff!important}.purchase-metric.blue .metric-icon,.purchase-metric.blue:after{background:#1689ec;color:#1689ec}.purchase-metric.purple{background:#faf5ff;border-color:#e5d3ff!important}.purchase-metric.purple .metric-icon,.purchase-metric.purple:after{background:#8a3be8;color:#8a3be8}
+.purchase-prof-tabs{padding:8px 18px 14px!important;border-bottom:1px solid #e8edf3!important;gap:10px!important}.purchase-prof-tabs button{border:1px solid #d9dee7!important;border-radius:11px!important;padding:12px 17px!important;background:#fff!important;color:#253247!important;font-weight:800!important;box-shadow:0 2px 4px #15203308}.purchase-prof-tabs button.active{background:linear-gradient(135deg,#ff951f,#f06a00)!important;color:#fff!important;border-color:#f77b0a!important}.purchase-toolbar{padding:16px 18px!important;display:grid!important;grid-template-columns:1fr 1fr!important;gap:12px!important}.purchase-toolbar .bill-generate-btn{grid-column:1/-1!important;width:100%!important;min-height:48px!important;border-radius:12px!important;background:linear-gradient(90deg,#f36c00,#ff9b14)!important;color:#fff!important;font-size:16px!important;font-weight:800!important;box-shadow:0 4px 9px #ff8b2028!important}.purchase-toolbar input,.purchase-toolbar select{min-width:0!important;width:100%!important;height:46px!important;border:1px solid #d9dee6!important;border-radius:11px!important;background:#fff!important;padding:0 14px!important;font-size:14px!important;box-shadow:0 2px 5px #15203308!important}.purchase-table-wrap{margin:0 14px 16px!important;border:1px solid #e4e8ee!important;border-radius:12px!important;overflow:auto!important}.purchase-empty-pro{min-height:420px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;padding:28px 20px!important;border:1px solid #e8edf2!important;border-radius:14px!important;margin:0 14px 16px!important;background:radial-gradient(circle at 50% 42%,#fff8f1,white 55%)!important;color:#152237!important}.purchase-empty-illustration{width:min(420px,90%)!important;height:220px!important;margin-bottom:7px!important}.purchase-empty-illustration svg{width:100%;height:100%;display:block}.purchase-empty-pro h3{font-size:24px!important;font-weight:800!important;margin:5px 0 8px!important;color:#152237!important}.purchase-empty-pro p{font-size:14px!important;color:#596475!important;margin:0 0 17px!important}.purchase-empty-add{border:0!important;border-radius:12px!important;padding:13px 28px!important;background:linear-gradient(135deg,#ff951f,#f06a00)!important;color:#fff!important;font-size:16px!important;font-weight:800!important;box-shadow:0 5px 12px #ff8b2030!important}.purchase-empty-add:hover,.purchase-toolbar .bill-generate-btn:hover{filter:brightness(1.04);transform:translateY(-1px)}
+@media(max-width:900px){.purchase-hero{align-items:flex-start;flex-direction:column}.purchase-hero-actions{justify-content:flex-start}.purchase-hero-art{right:20px;top:15px;font-size:30px}.purchase-metric-cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}.purchase-toolbar{grid-template-columns:1fr!important}.purchase-empty-pro{min-height:340px!important}.purchase-empty-illustration{height:180px!important}}
+@media(max-width:520px){.purchase-hero h2{font-size:20px}.purchase-hero{padding:17px}.purchase-metric{padding-left:60px!important;min-height:88px}.purchase-metric .metric-icon{left:10px;width:38px;height:38px}.purchase-metric strong{font-size:17px}.purchase-prof-tabs button{font-size:12px;padding:10px!important}.purchase-empty-pro h3{font-size:20px!important}}
+</style>
+
+<style id="fozan-v2-8-150-purchase-control">
+#side-purchases .purchase-back-btn,
+#side-purchases .management-back-btn,
+#side-purchases button.management-back-btn {display:none!important;}
+#side-purchases .purchase-control-btn{border:1px solid #f58220;background:linear-gradient(110deg,#f58220,#ff9b16);color:#fff;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer;box-shadow:0 3px 9px rgba(245,130,32,.22);white-space:nowrap}
+#side-purchases .purchase-control-btn:hover{filter:brightness(1.04);transform:translateY(-1px)}
+</style>
+<style id="v28151-control-btn">.purchase-actions button{min-width:48px}.purchase-actions button:not(.bill-generate-btn){background:#f3f5f7;border:1px solid #d5dce4;color:#27384b;font-weight:700}.purchase-actions{gap:4px!important}</style>
+<style id="v28153-payroll-total-row">
+.payroll-table tfoot .payroll-total-row{background:#243247!important;color:#fff!important;border-top:3px solid #f58220}
+.payroll-table tfoot .payroll-total-row td{padding:12px 9px!important;font-weight:800!important;white-space:nowrap}
+.payroll-table tfoot .payroll-total-row td b{color:#fff!important}
+.payroll-table tfoot{position:sticky;bottom:0;z-index:2}
+</style>
+
+<style id="v28154-payroll-grand-total">
+.payroll-table tfoot .payroll-total-row{background:#243247!important;color:#fff!important}
+.payroll-table tfoot .payroll-total-row td{background:#243247!important;color:#fff!important;font-weight:800!important;padding:12px 9px!important;white-space:nowrap}
