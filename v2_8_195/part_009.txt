@@ -1,0 +1,1000 @@
+  });
+  // Also read dated payment entries saved inside invoices, including legacy
+  // receipts that may not have a standalone sales receipt record.
+  (data.invoices||[]).filter(inv=>sameBranch(inv)&&String(inv.customer||'').trim().toLocaleLowerCase()===key)
+    .forEach(inv=>(Array.isArray(inv.activity_history)?inv.activity_history:[]).filter(a=>a.kind==='payment'&&Number(a.amount||0)>0).forEach(a=>{
+      const id=String(a.sale_id||a.receipt_no||'invoice-'+inv.id+'-'+a.date+'-'+a.amount);
+      if(seen.has(id))return; seen.add(id);
+      records.push({id:'',receipt:String(a.receipt_no||''),date:a.date||'',time:a.time||'',amount:Number(a.amount||0),method:String(a.method||'cash').toLowerCase()==='online'?'online':'cash',description:String(a.description||'Invoice payment'),kind:'Invoice Payment'});
+    }));
+  // V2.8.168 — secure cloud auth and branch-safe cloud writes; deduplicate the same invoice advance appearing both in Daily Sales
+  // and in the invoice activity_history. Only merge matching amount, date, mode,
+  // and timestamps within 2 minutes; distinct same-day payments remain visible.
+  const deduped=[];
+  const paymentTimeSeconds=value=>{
+    const m=String(value||'').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+    if(!m)return null; let h=Number(m[1]),min=Number(m[2]),sec=Number(m[3]||0);
+    if(m[4]){const ap=m[4].toUpperCase();h=(h%12)+(ap==='PM'?12:0);} return h*3600+min*60+sec;
+  };
+  records.forEach(rec=>{
+    const duplicate=deduped.some(existing=>{
+      if(String(existing.date||'')!==String(rec.date||''))return false;
+      if(Math.abs(Number(existing.amount||0)-Number(rec.amount||0))>0.0001)return false;
+      if(String(existing.method||'cash')!==String(rec.method||'cash'))return false;
+      const t1=paymentTimeSeconds(existing.time),t2=paymentTimeSeconds(rec.time);
+      return t1!==null&&t2!==null&&Math.abs(t1-t2)<=120;
+    });
+    if(!duplicate)deduped.push(rec);
+  });
+  records.length=0; records.push(...deduped);
+  records.sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||''))||String(b.receipt||'').localeCompare(String(a.receipt||'')));
+  if(count)count.textContent=String(records.length);
+  if(caption)caption.textContent=customer+' · '+branchName(activeBranch);
+  if(!records.length){
+    list.innerHTML='<div class="fozan-payment-history-empty">No previous payment receipts found for this customer.</div>';
+    return;
+  }
+  list.innerHTML=records.map(x=>{
+    const mode=x.method==='online'?'ONLINE':'CASH';
+    const date=String(x.date||'—')+(x.time?' '+String(x.time):'');
+    const title=x.receipt||x.kind;
+    const detail=x.description||x.kind;
+    const printButton=x.id?'<button type="button" class="fozan-payment-history-print" onclick="printStoredReceivePaymentReceipt(\''+esc(x.id)+'\')">↗ View / Print</button>':'';
+    return '<div class="fozan-payment-history-row">'+
+      '<div class="fozan-payment-history-main"><strong>'+esc(title)+'</strong>'+ 
+      '<small>'+esc(date)+(detail?' · '+esc(detail):'')+'</small>'+ 
+      '<span class="fozan-payment-history-mode">'+mode+'</span></div>'+ 
+      '<div class="fozan-payment-history-amount">'+money(Number(x.amount||0))+'</div>'+printButton+
+      '</div>';
+  }).join('');
+}
+function renderReceivePaymentInvoiceAllocation(customerName,amount){
+  const list=document.getElementById('receiveInvoiceAllocationList');
+  const caption=document.getElementById('receiveInvoiceAllocationCaption');
+  if(!list)return;
+  const customer=String(customerName||'').trim(),branch=String(activeBranch||'1');
+  if(!customer){if(caption)caption.textContent='Select a customer to see outstanding invoice numbers';list.innerHTML='<div class="fozan-invoice-allocation-empty">Outstanding invoices will appear here.</div>';return;}
+  const key=customer.toLocaleLowerCase();
+  const invoices=(data.invoices||[]).filter(inv=>String(inv.branch_id||'1')===branch&&String(inv.customer||'').trim().toLocaleLowerCase()===key)
+    .map(inv=>({invoice:inv,due:savedInvoiceOutstanding(inv)})).filter(x=>x.due>0.0001)
+    .sort((a,b)=>String(a.invoice.date||'').localeCompare(String(b.invoice.date||''))||String(a.invoice.time||'').localeCompare(String(b.invoice.time||'')));
+  const invoiceTotal=invoices.reduce((sum,x)=>sum+x.due,0);
+  const customerDue=receivePaymentCustomerDue(customer,branch);
+  const nonInvoiceDue=Math.max(0,customerDue-invoiceTotal);
+  // The payment routine clears Daily Sale / credit balances first; only the remaining amount is allocated to saved invoices.
+  let remainingToInvoices=Math.max(0,Number(amount||0)-nonInvoiceDue);
+  if(caption)caption.textContent=invoices.length?('Oldest unpaid invoice first · Daily Sale balances are cleared before saved invoices'): 'No saved invoices currently have outstanding balances';
+  if(!invoices.length){list.innerHTML='<div class="fozan-invoice-allocation-empty">No saved invoices with outstanding balances for this customer.</div>';return;}
+  list.innerHTML=invoices.map(({invoice,due})=>{
+    const applied=Math.min(due,remainingToInvoices);remainingToInvoices=Math.max(0,remainingToInvoices-applied);
+    const num=invoice.invoice_no||('Invoice '+String(invoice.id||'').slice(-6));
+    return '<div class="fozan-invoice-allocation-row"><div><strong>'+esc(num)+'</strong><small>'+esc(invoice.date||'')+'</small></div><div class="fozan-invoice-allocation-due">Due '+money(due)+'</div><div class="fozan-invoice-allocation-apply">'+(applied>0.0001?('Apply '+money(applied)):'—')+'</div></div>';
+  }).join('');
+}
+function updateReceivePaymentDue(){
+  const customer=document.getElementById('receiveCustomer')?.value||'';
+  renderReceivePaymentHistory(customer);
+  const amount=Number(document.getElementById('receiveAmount')?.value||0);
+  renderReceivePaymentInvoiceAllocation(customer,amount);
+  const due=receivePaymentCustomerDue(customer,activeBranch);
+  const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  const outstanding=document.getElementById('receiveOutstanding');
+  if(outstanding)outstanding.value=due.toFixed(2);
+  put('receiveBefore',money(due));
+  validateReceiveAmount();
+}
+function validateReceiveAmount(){
+  const due=Number(document.getElementById('receiveOutstanding')?.value||0);
+  const amount=Number(document.getElementById('receiveAmount')?.value||0);
+  const error=document.getElementById('receivePaymentError');
+  const after=Math.max(0,due-amount);
+  const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  put('receiveNow',money(amount));
+  put('receiveAfter',money(after));
+  renderReceivePaymentInvoiceAllocation(document.getElementById('receiveCustomer')?.value||'',amount);
+  let message='';
+  if(amount<0)message='Amount cannot be negative.';
+  else if(amount>due+0.0001)message='Received amount cannot be greater than the customer outstanding balance.';
+  if(error)error.textContent=message;
+  const save=document.querySelector('#receivePaymentModal .fozan-receive-actions .success');
+  if(save)save.disabled=!document.getElementById('receiveCustomer')?.value||amount<=0||amount>due+0.0001;
+  return !message&&amount>0&&amount<=due+0.0001;
+}
+function syncLinkedInvoicePaymentHistory(invoice,source){
+  if(!invoice||!source)return false;
+  let changed=false;
+  if(!Array.isArray(invoice.activity_history))invoice.activity_history=[];
+  const hasEntry=id=>invoice.activity_history.some(a=>String(a.sale_id||'')===String(id));
+  // Keep the invoice's original advance separate from later receipts. This
+  // prevents editing an invoice from treating later receipts as a new advance.
+  const initialAdvance=Math.max(0,Number(source.advance_payment||0));
+  const initialId='initial-advance:'+String(source.id||invoice.id);
+  if(initialAdvance>0.0001&&!hasEntry(initialId)){
+    invoice.activity_history.push({
+      kind:'payment',date:source.date||invoice.date||'',time:source.time||invoice.time||'',
+      amount:initialAdvance,method:source.advance_method||source.payment_method||'cash',
+      sale_id:initialId,description:'Initial advance received with invoice'
+    });
+    changed=true;
+  }
+  // Add each later receipt once, using its actual receipt ID and timestamp.
+  saleBalancePaymentAllocations(source).forEach(({receipt,amount})=>{
+    const receiptId=String(receipt.id||receipt.receipt_no||'');
+    if(!receiptId||hasEntry(receiptId))return;
+    invoice.activity_history.push({
+      kind:'payment',date:receipt.date||'',time:receipt.time||'',amount:Number(amount||0),
+      method:balanceMethod(receipt),sale_id:receiptId,
+      description:'Payment received from Payment Received section'+(receipt.receipt_no?' — '+receipt.receipt_no:'')
+    });
+    changed=true;
+  });
+  // advance_payment remains the original invoice advance; later receipts are
+  // recorded in activity_history and are not folded into that field.
+  const total=Math.max(0,Number(invoice.invoice_total??invoice.amount??source.amount??0));
+  const received=invoice.activity_history.filter(a=>a.kind==='payment')
+    .reduce((sum,a)=>sum+Math.max(0,Number(a.amount||0)),0);
+  const due=Math.max(0,Number((total-received).toFixed(2)));
+  const totalDue=Math.max(0,Number((due+Number(invoice.previous_balance||0)).toFixed(2)));
+  if(Number(invoice.advance_payment||0)!==initialAdvance)changed=true;
+  if(Number(invoice.balance_payment||0)!==due)changed=true;
+  if(Number(invoice.invoice_balance_due||0)!==totalDue)changed=true;
+  invoice.advance_payment=initialAdvance;
+  invoice.balance_payment=due;
+  invoice.invoice_balance_due=totalDue;
+  if(changed)invoice.updated_at=nowLocal().date+' '+nowLocal().time;
+  return changed;
+}
+
+// V2.8.39 — keep original advance separate from later receipts and prevent duplicate carry-forward balances.
+function syncCreditInvoicePaymentHistory(invoice,source){
+  if(!invoice||!source||source.type!=='credit')return false;
+  let changed=false;
+  if(!Array.isArray(invoice.activity_history))invoice.activity_history=[];
+  const hasEntry=id=>invoice.activity_history.some(a=>String(a.sale_id||'')===String(id));
+  const initialAdvance=Math.max(0,Number(source.advance_payment||0));
+  const initialId='initial-advance:'+String(source.id||invoice.id);
+  if(initialAdvance>0.0001&&!hasEntry(initialId)){
+    invoice.activity_history.push({
+      kind:'payment',date:source.date||invoice.date||'',time:source.time||invoice.time||'',
+      amount:initialAdvance,method:source.advance_method||source.payment_method||'cash',
+      sale_id:initialId,description:'Initial advance received with invoice'
+    });
+    changed=true;
+  }
+  const customer=String(source.customer||'').trim().toLocaleLowerCase();
+  const branch=String(source.branch_id||invoice.branch_id||'1');
+  const branchSales=salesInBranch(branch);
+  const sortOldest=(a,b)=>String(a.date||'').localeCompare(String(b.date||''))||
+    String(a.time||'').localeCompare(String(b.time||''))||
+    String(a.id||'').localeCompare(String(b.id||''));
+  const credits=branchSales.filter(x=>x.type==='credit'&&
+    String(x.customer||'').trim().toLocaleLowerCase()===customer).sort(sortOldest);
+  const receipts=branchSales.filter(x=>isBalancePayment(x)&&
+    String(x.customer||'').trim().toLocaleLowerCase()===customer).sort(sortOldest);
+  const remainingCredit=new Map(credits.map(x=>[
+    String(x.id),Math.max(0,Number(x.balance_payment||0))
+  ]));
+  for(const receipt of receipts){
+    let remaining=Math.max(0,Number(receipt.credit_applied||0));
+    for(const credit of credits){
+      if(remaining<=0.0001)break;
+      if(!paymentEntryIsDueByReceipt(credit,receipt))continue;
+      const creditId=String(credit.id);
+      const due=remainingCredit.get(creditId)||0;
+      if(due<=0.0001)continue;
+      const applied=Math.min(due,remaining);
+      remainingCredit.set(creditId,due-applied);
+      remaining-=applied;
+      if(creditId!==String(source.id))continue;
+      const receiptId=String(receipt.id||receipt.receipt_no||'');
+      if(!receiptId||hasEntry(receiptId))continue;
+      invoice.activity_history.push({
+        kind:'payment',date:receipt.date||'',time:receipt.time||'',
+        amount:Number(applied.toFixed(2)),method:balanceMethod(receipt),
+        sale_id:receiptId,
+        description:'Payment received from Payment Received section'+
+          (receipt.receipt_no?' — '+receipt.receipt_no:'')
+      });
+      changed=true;
+    }
+  }
+  if(changed)invoice.updated_at=nowLocal().date+' '+nowLocal().time;
+  return changed;
+}
+
+function applyReceivePaymentToInvoices(customer,amount,date,time,method,receiptId){
+  let remaining=Math.max(0,Number(amount||0));
+  const appliedInvoices=[];
+  const key=String(customer||'').trim().toLocaleLowerCase();
+  const branch=String(activeBranch);
+  const customerSales=(data.sales||[]).filter(x=>
+    String(x.branch_id||'1')===branch&&String(x.customer||'').trim().toLocaleLowerCase()===key
+  );
+  const invoices=(data.invoices||[]).filter(x=>
+    String(x.branch_id||'1')===branch&&
+    String(x.customer||'').trim().toLocaleLowerCase()===key&&
+    !customerSales.some(sale=>saleIsLinkedToSavedInvoice(sale,x))
+  ).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')));
+  for(const invoice of invoices){
+    if(remaining<=0.0001)break;
+    const due=savedInvoiceOutstanding(invoice);
+    if(due<=0.0001)continue;
+    const applied=Math.min(due,remaining);
+    // Keep the original invoice advance unchanged. Every later receipt is
+    // stored as its own dated activity row, never merged into Amount Received.
+    invoice.balance_payment=Math.max(0,due-applied);
+    invoice.invoice_balance_due=invoice.balance_payment;
+    addInvoiceActivity(invoice,{kind:'payment',date,time,amount:applied,method,sale_id:receiptId,description:'Payment received from Payment Received section'});
+    appliedInvoices.push({invoice_no:String(invoice.invoice_no||''),amount:Number(applied.toFixed(2))});
+    remaining-=applied;
+  }
+  // Linked invoices are updated from the dated receipt ledger. A payment made
+  // before an invoice exists is never allocated to that future invoice.
+  (data.invoices||[]).filter(x=>
+    String(x.branch_id||'1')===branch&&
+    String(x.customer||'').trim().toLocaleLowerCase()===key
+  ).forEach(invoice=>{
+    const source=customerSales.find(s=>saleIsLinkedToSavedInvoice(s,invoice));
+    if(!source)return;
+    syncLinkedInvoicePaymentHistory(invoice,source);
+  });
+  // Include invoice payment-history rows created through linked Daily Sale / credit allocations.
+  (data.invoices||[]).filter(inv=>String(inv.branch_id||'1')===branch&&String(inv.customer||'').trim().toLocaleLowerCase()===key)
+    .forEach(inv=>(Array.isArray(inv.activity_history)?inv.activity_history:[]).filter(a=>a.kind==='payment'&&String(a.sale_id||'')===String(receiptId)).forEach(a=>{
+      const no=String(inv.invoice_no||'');if(!appliedInvoices.some(x=>x.invoice_no===no))appliedInvoices.push({invoice_no:no,amount:Number(a.amount||0)});
+    }));
+  return appliedInvoices;
+}
+var receivePaymentSaving = false;
+function saveReceivePayment(){
+  if(receivePaymentSaving)return;
+  if(previewMode)return alert('Preview mode is read-only.');
+  if(activeBranch==='all')return alert('Please select a single branch before receiving a payment.');
+  if(!requireActionPassword())return;
+  const customer=document.getElementById('receiveCustomer')?.value||'';
+  const amount=Number(document.getElementById('receiveAmount')?.value||0);
+  const receivedAt=nowLocal();
+  const date=receivedAt.date;
+  const time=receivedAt.time;
+  const method=document.getElementById('receiveMode')?.value==='online'?'online':'cash';
+  const note=(document.getElementById('receiveNote')?.value||'').trim();
+  if(!customer)return alert('Please select a customer.');
+  const due=receivePaymentCustomerDue(customer,activeBranch);
+  if(!Number.isFinite(amount)||amount<=0)return alert('Please enter an amount greater than zero.');
+  if(amount>due+0.0001)return alert('Received amount cannot be greater than the current outstanding balance ('+money(due)+'). Please refresh the customer balance.');
+  if(!validateReceiveAmount())return;
+  // Lock the save button before creating the receipt so a rapid second click
+  // cannot create another payment record for the same action.
+  receivePaymentSaving = true;
+  const saveButton=document.querySelector('#receivePaymentModal .fozan-receive-actions .success');
+  if(saveButton)saveButton.disabled=true;
+  if(!Array.isArray(data.sales))data.sales=[];
+  const receiptNo='PR-'+String(Date.now()).slice(-8);
+  const salesDueBefore=(data.sales||[]).filter(x=>String(x.branch_id||'1')===String(activeBranch)&&String(x.customer||'').trim().toLocaleLowerCase()===customer.trim().toLocaleLowerCase()).reduce((sum,x)=>{
+    if(x.type==='credit')return sum+customerBalance(x);
+    if(['cash','online'].includes(x.type))return sum+Math.max(0,Number(x.balance_payment||0)-Number(saleBalancePaymentInfo(x)?.amount||0));
+    return sum;
+  },0);
+  const receipt={id:uid(),branch_id:String(activeBranch),type:(currentUserRole==='admin'?'balance_payment_admin_':'balance_payment_')+method,amount:Number(amount.toFixed(2)),customer,mobile:'',desc:(note||'Customer Balance Payment')+' | Receipt '+receiptNo,quantity:1,date,time,balance_payment:0,advance_payment:0,balance_method:method,payment_method:method,receipt_no:receiptNo,receipt_kind:'customer_balance_receipt',received_by_role:currentUserRole==='admin'?'admin':'branch',received_by_user:currentUserKey||''};
+  data.sales.push(receipt);
+  // Replay the receipt against Daily Sale / Credit balances first.
+  rebuildBalanceAllocations(customer);
+  const salesDueAfter=(data.sales||[]).filter(x=>String(x.branch_id||'1')===String(activeBranch)&&String(x.customer||'').trim().toLocaleLowerCase()===customer.trim().toLocaleLowerCase()).reduce((sum,x)=>{
+    if(x.type==='credit')return sum+customerBalance(x);
+    if(['cash','online'].includes(x.type))return sum+Math.max(0,Number(x.balance_payment||0)-Number(saleBalancePaymentInfo(x)?.amount||0));
+    return sum;
+  },0);
+  const remainingForStandaloneInvoices=Math.max(0,receipt.amount-Math.max(0,salesDueBefore-salesDueAfter));
+  // Allocate only the unconsumed part to standalone saved invoices (never twice).
+  const invoiceAllocations=applyReceivePaymentToInvoices(customer,remainingForStandaloneInvoices,date,time,method,receipt.id);
+  receipt.invoice_allocations=invoiceAllocations;
+  receipt.invoice_numbers=[...new Set(invoiceAllocations.map(x=>String(x.invoice_no||'')).filter(Boolean))];
+  if(receipt.invoice_numbers.length){receipt.desc+=(receipt.desc?' | ':'')+'Against Invoice(s): '+receipt.invoice_numbers.join(', ');}
+  const remaining=receivePaymentCustomerDue(customer,activeBranch);
+  receipt.remaining_after_payment=remaining;
+  persist();
+  refreshSaleSuggestions();refreshBillCustomerList();
+  renderDateHistory();renderDashboard();renderSales();refreshManagementMenuCounts();
+  // Show success while the Receive Payment modal is still open; only close it after the user acknowledges.
+  alert('Payment received successfully. Receipt '+receiptNo+' saved. Remaining balance: '+money(remaining));
+  closeReceivePayment();
+  printReceivePaymentReceipt(receipt);
+  // Keep the lock briefly after the modal closes to ignore queued/double clicks.
+  setTimeout(()=>{
+    receivePaymentSaving=false;
+    if(saveButton)saveButton.disabled=false;
+  },1200);
+}
+function printStoredReceivePaymentReceipt(id,autoPrint=false){
+  const receipt=(data.sales||[]).find(x=>String(x.id)===String(id)&&isBalancePayment(x));
+  if(receipt)printReceivePaymentReceipt(receipt,autoPrint);
+}
+function printReceivePaymentReceipt(receipt,autoPrint=false){
+  if(!receipt)return;
+  const w=window.open('','_blank');
+  if(!w){alert('Payment saved. Allow pop-ups if you want to open the receipt.');return;}
+  const method=balanceMethod(receipt)==='online'?'Online / Bank':'Cash';
+  w.document.write(`<!doctype html><html><head><title>Receipt ${esc(receipt.receipt_no||'')}</title><style>
+  *{box-sizing:border-box}body{font:13px Arial,sans-serif;color:#202b3d;padding:28px;margin:0}
+  .receipt-controls{max-width:620px;margin:0 auto 16px;display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+  .receipt-controls button{border:0;border-radius:7px;padding:10px 15px;font-size:13px;font-weight:700;cursor:pointer;color:#fff;background:#34445b}
+  .receipt-controls .print{background:#ed790c}.receipt-controls .pdf{background:#198754}
+  .receipt-window{max-width:700px;margin:0 auto;border:1px solid #d6deea;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 12px 35px rgba(20,35,55,.12)}
+  .receipt-titlebar{height:42px;padding:0 12px 0 16px;display:flex;align-items:center;justify-content:space-between;background:#1f2d42;color:#fff;font-weight:700;font-size:13px}
+  .receipt-window-controls{display:flex;align-items:center;gap:7px}
+  .receipt-window-controls button{width:27px;height:25px;padding:0;border:0;border-radius:5px;background:#46566d;color:#fff;font-size:15px;line-height:25px;cursor:pointer}
+  .receipt-window-controls button:hover{filter:brightness(1.2)}
+  .receipt-window-controls .close{background:#dc3545}
+  .receipt-window.maximized{max-width:none;width:calc(100% - 24px);margin:0 12px}
+  .receipt-window.minimized .receipt{display:none}
+  .receipt{max-width:620px;margin:18px auto;border:2px solid #f58220;border-radius:12px;padding:24px}
+  .brand{font-size:24px;font-weight:900;color:#f58220}.sub{color:#64748b;border-bottom:1px solid #ddd;padding-bottom:12px}
+  .amount{font-size:26px;font-weight:900;color:#198754;margin:18px 0}
+  .row{display:flex;justify-content:space-between;gap:15px;padding:8px 0;border-bottom:1px solid #eee}
+  .thanks{text-align:center;margin-top:24px;color:#64748b}
+  @media print{body{padding:0}.receipt-controls,.receipt-titlebar{display:none!important}.receipt-window{max-width:100%;border:0;box-shadow:none}.receipt{max-width:100%;border:2px solid #f58220;break-inside:avoid}}
+  </style></head><body>
+  <div class="receipt-window" id="receiptWindow">
+    <div class="receipt-titlebar">
+      <span>FOZAN PRINTING PRESS — Payment Receipt</span>
+      <div class="receipt-window-controls">
+        <button type="button" title="Minimize" aria-label="Minimize" onclick="document.getElementById('receiptWindow').classList.toggle('minimized')">−</button>
+        <button type="button" title="Maximize / Restore" aria-label="Maximize" onclick="document.getElementById('receiptWindow').classList.toggle('maximized')">□</button>
+        <button type="button" class="close" title="Close" aria-label="Close" onclick="if(window.opener&&!window.opener.closed){window.opener.focus()}window.close()">×</button>
+      </div>
+    </div>
+    <div class="receipt-controls">
+      <button type="button" onclick="if(window.opener&&!window.opener.closed){window.opener.focus()}window.close()">← Back to Software</button>
+      <button type="button" class="print" onclick="window.print()">🖨 Print Receipt</button>
+      <button type="button" class="pdf" onclick="window.print()">⬇ Save as PDF</button>
+    </div>
+    <div class="receipt"><div class="brand">FOZAN PRINTING PRESS</div><div class="sub">PAYMENT RECEIPT</div><div class="row"><b>Receipt No.</b><span>${esc(receipt.receipt_no||'')}</span></div><div class="row"><b>Branch</b><span>${esc(branchName(receipt.branch_id))}</span></div><div class="row"><b>Customer</b><span>${esc(receipt.customer)}</span></div><div class="row"><b>Date &amp; Time</b><span>${esc(receipt.date)} ${esc(receipt.time)}</span></div><div class="row"><b>Payment Mode</b><span>${method}</span></div><div class="row"><b>Against Invoice(s)</b><span>${esc((receipt.invoice_numbers||[]).join(', ')||'Customer account / Daily Sale balance')}</span></div><div class="amount">${money(receipt.amount)}</div><div class="row"><b>Remaining Balance</b><b>${money(receipt.remaining_after_payment||0)}</b></div><div class="row"><b>Remarks</b><span>${esc(receipt.desc||'—')}</span></div><div class="thanks">Thank you for your payment.</div></div>
+  </div>
+  </body></html>`);
+  w.document.close();
+  if(autoPrint)setTimeout(()=>{try{w.focus();w.print();}catch(e){}},350);
+}
+
+function newSale(){
+  if(!requireActionPassword())return;
+  if(activeBranch==='all')return alert('Combined Report is view-only. Select Head Office or Bahria Enclave Office to add a sale.');
+  editingSale=null;
+  document.getElementById('saleModalTitle').textContent='New Daily Sale';
+  document.getElementById('sType').value='cash_balance';
+  document.getElementById('sRate').value='0';
+  document.getElementById('sAmount').value='0';
+  document.getElementById('sPaymentMode').value='cash';
+  document.getElementById('sAdvance').value='0';
+  document.getElementById('sBalancePayment').value='0';
+  document.getElementById('sCustomer').value='';
+  document.getElementById('sMobile').value='';
+  document.getElementById('sDesc').value='';
+  delete document.getElementById('sDesc').dataset.savedItemId;
+  delete document.getElementById('sDesc').dataset.savedItemTotal;
+  const savedDetail=document.getElementById('sSavedItemDetail');if(savedDetail){savedDetail.textContent='';savedDetail.style.display='none';}
+  document.getElementById('sQty').value='1';
+  document.getElementById('saleModal').classList.remove('sale-minimized','sale-maximized');
+  updateSaleFields();
+  document.getElementById('saleModal').style.display='flex';
+}
+window.newSale = newSale;
+
+function editSale(id){
+  if(currentUserRole!=='admin')return alert('Only Admin can edit a sale.');
+  if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');
+  if(activeBranch==='all')return alert('Select Head Office or Bahria Enclave Office before editing a record.');
+  const x=data.sales.find(s=>s.id===id); if(!x || String(x.branch_id||'1')!==activeBranch)return alert('یہ ریکارڈ دوسرے آفس کا ہے۔');
+  if(!requireActionPassword())return;
+  const saleDescription=String(x.desc||x.description||'').trim();
+  const invoiceLinked=!!(x.invoice_no||x.invoice_number||/^Invoice\s+/i.test(saleDescription));
+  if(invoiceLinked){
+    // Invoice-generated Daily Sale rows must be edited in the full Invoice Builder,
+    // so their item rows, invoice totals and customer details stay in sync.
+    editCustomerHistoryInvoice(id);
+    return;
+  }
+  editingSale=id;
+  document.getElementById('saleModalTitle').textContent='Edit Daily Sale';
+  document.getElementById('sType').value=isBalancePayment(x)?'credit_balance_received':
+    x.balance_entry_mode==='paid_plus_due'?(x.type==='cash'?'cash_balance':'online_balance'):
+    x.type==='cash'?(Number(x.advance_payment||0)>=Number(x.amount||0)?'cash_full':'cash_balance'):
+    x.type==='online'?(Number(x.advance_payment||0)>=Number(x.amount||0)?'online_full':'online_balance'):
+    x.type==='credit'?(Number(x.advance_payment||0)>0?'credit_balance_received':'credit'):
+    (x.type==='cash_received'?'cash_full':x.type==='online_received'?'online_full':x.type);
+  document.getElementById('sBalanceMethod').value=balanceMethod(x);
+  document.getElementById('sRate').value=Number(x.rate??(Number(x.amount||0)/Math.max(1,Number(x.quantity||1)))).toFixed(2).replace(/\\.00$/,'');
+  document.getElementById('sAmount').value=Number(x.advance_payment||0);
+  document.getElementById('sAdvance').value=x.advance_payment||0;
+  document.getElementById('sAdvanceMethod').value=(x.type==='online'?'online':x.type==='cash'?'cash':(x.advance_method||'cash'));
+  document.getElementById('sBalancePayment').value=x.balance_payment||0;
+  document.getElementById('sCustomer').value=x.customer||'';
+  document.getElementById('sMobile').value=x.mobile||'';
+  document.getElementById('sDesc').value=x.desc||'';
+  delete document.getElementById('sDesc').dataset.savedItemId;
+  delete document.getElementById('sDesc').dataset.savedItemTotal;
+  const savedDetail=document.getElementById('sSavedItemDetail');if(savedDetail){savedDetail.textContent='';savedDetail.style.display='none';}
+  document.getElementById('sQty').value=x.quantity||1;
+  document.getElementById('saleModal').classList.remove('sale-minimized','sale-maximized');
+  updateSaleFields();
+  document.getElementById('saleModal').style.display='flex';
+}
+function savedInvoiceOutstanding(invoice){
+  if(!invoice)return 0;
+  const total=Math.max(0,Number(invoice.invoice_total??invoice.amount??0));
+  // A linked Daily Sale is the source for the original advance and dated
+  // receipts. Calculate this invoice's own due only; previous_balance is a
+  // separate carry-forward and is added only in customer-facing totals.
+  const linked=(data.sales||[]).find(v=>saleIsLinkedToSavedInvoice(v,invoice));
+  if(linked?.type==='credit')return Math.max(0,Number(customerBalance(linked).toFixed(2)));
+  if(linked&&['cash','online'].includes(linked.type)){
+    const initial=Math.max(0,Number(linked.advance_payment||0));
+    const later=saleBalancePaymentAllocations(linked).reduce((sum,x)=>sum+Math.max(0,Number(x.amount||0)),0);
+    return Math.max(0,Number((total-initial-later).toFixed(2)));
+  }
+  const history=Array.isArray(invoice.activity_history)?invoice.activity_history:[];
+  const historyPayments=history.filter(a=>a.kind==='payment')
+    .reduce((sum,a)=>sum+Math.max(0,Number(a.amount||0)),0);
+  if(history.some(a=>a.kind==='payment'))return Math.max(0,Number((total-historyPayments).toFixed(2)));
+  return Math.max(0,Number((total-Math.max(0,Number(invoice.advance_payment||0))).toFixed(2)));
+}
+function findOpenSavedInvoiceForCustomer(customer, branchId){
+  const key=String(customer||'').trim().toLowerCase();
+  if(!key)return null;
+  const matches=(data.invoices||[]).filter(x=>
+    String(x.branch_id||'1')===String(branchId||'1') &&
+    String(x.customer||'').trim().toLowerCase()===key
+  ).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||'')));
+  // Prefer an unpaid invoice; if all invoices are paid, attach the new Daily Sale
+  // to the customer's most recent saved invoice as requested.
+  return matches.find(x=>savedInvoiceOutstanding(x)>0.0001)||matches[0]||null;
+}
+function addInvoiceActivity(invoice, activity){
+  if(!invoice)return;
+  if(!Array.isArray(invoice.activity_history))invoice.activity_history=[];
+  invoice.activity_history.push({...activity, recorded_at:nowLocal().date+' '+nowLocal().time});
+  invoice.updated_at=nowLocal().date+' '+nowLocal().time;
+}
+function applyDailySalePaymentToSavedInvoices(customer, amount, date, time, method, saleId){
+  let remaining=Math.max(0,Number(amount||0));
+  if(!remaining)return;
+  const key=String(customer||'').trim().toLowerCase();
+  const invoices=(data.invoices||[]).filter(x=>String(x.branch_id||'1')===String(activeBranch) && String(x.customer||'').trim().toLowerCase()===key)
+    .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')));
+  for(const invoice of invoices){
+    if(remaining<=0.0001)break;
+    const due=savedInvoiceOutstanding(invoice);
+    if(due<=0.0001)continue;
+    const applied=Math.min(due,remaining);
+    // Preserve the original advance; record this receipt separately with its date.
+    invoice.balance_payment=Math.max(0,due-applied);
+    addInvoiceActivity(invoice,{kind:'payment',date,time,amount:applied,method:method||'cash',sale_id:saleId,description:'Payment received from Daily Sale'});
+    remaining-=applied;
+  }
+}
+function appendDailySaleToSavedInvoice(invoice, sale, receivedAmount){
+  if(!invoice||!sale)return;
+  const qty=Math.max(1,Number(sale.quantity||1));
+  const catalogItem=findSavedItemByName(sale.desc||'');
+  const item={desc:sale.desc||'Additional Daily Sale',description:[sale.item_description||catalogItem?.description||'', 'Added from Daily Sale on '+sale.date].filter(Boolean).join(' • '),unit:catalogItem?.unit||'',qty,rate:Number(sale.amount||0)/qty,total:Number(sale.amount||0),date:sale.date,added_from_daily_sale:true,source_sale_id:String(sale.id)};
+  if(!Array.isArray(invoice.invoice_items))invoice.invoice_items=[];
+  invoice.invoice_items.push(item);
+  const add=Number(sale.amount||0);
+  invoice.invoice_subtotal=Number(invoice.invoice_subtotal||0)+add;
+  invoice.invoice_total=Number(invoice.invoice_total??invoice.amount??0)+add;
+  invoice.amount=invoice.invoice_total;
+  invoice.invoice_qty=Number(invoice.invoice_qty||0)+qty;
+  const received=Math.max(0,Number(receivedAmount||0));
+  // Added-sale receipts are also kept as their own dated payment record.
+  invoice.balance_payment=Math.max(0,Number(invoice.balance_payment||0)+add-received);
+  invoice.desc=(invoice.desc?invoice.desc+' | ':'')+sale.date+': '+(sale.desc||'Additional sale');
+  addInvoiceActivity(invoice,{kind:'sale_item',date:sale.date,time:sale.time,amount:add,quantity:qty,description:sale.desc||'Additional Daily Sale',sale_id:sale.id});
+  if(received>0.0001)addInvoiceActivity(invoice,{kind:'payment',date:sale.date||'',time:sale.time||'',amount:received,method:sale.advance_method||sale.payment_method||'cash',sale_id:String(sale.id)+':payment',description:'Payment received with additional Daily Sale'});
+  sale.invoice_no=invoice.invoice_no;
+  sale.linked_invoice_id=invoice.id;
+}
+
+
+// Reverse only the Daily Sale contribution linked to the deleted sale.
+// This keeps the original invoice lines and its other payments intact.
+function removeDailySaleFromSavedInvoice(sale){
+  if(!sale)return false;
+  const invoice=(data.invoices||[]).find(x=>
+    String(x.id)===String(sale.linked_invoice_id||'') ||
+    (sale.invoice_no && String(x.invoice_no||'')===String(sale.invoice_no) &&
+     String(x.branch_id||'1')===String(sale.branch_id||'1')) ||
+    (String(x.branch_id||'1')===String(sale.branch_id||'1') &&
+     (x.activity_history||[]).some(a=>a.kind==='sale_item'&&String(a.sale_id||'')===String(sale.id))));
+  if(!invoice)return false;
+  const history=Array.isArray(invoice.activity_history)?invoice.activity_history:[];
+  const linkedActivity=history.find(a=>a.kind==='sale_item'&&String(a.sale_id||'')===String(sale.id));
+  const amount=Math.max(0,Number(sale.amount||0));
+  const qty=Math.max(1,Number(sale.quantity||1));
+  const desc=String(sale.desc||'').trim();
+  const date=String(sale.date||'');
+  let itemIndex=(invoice.invoice_items||[]).findIndex(item=>String(item.source_sale_id||'')===String(sale.id));
+  // Backward compatibility for sales linked before source_sale_id was stored.
+  if(itemIndex<0 && linkedActivity){
+    itemIndex=(invoice.invoice_items||[]).findIndex(item=>
+      item.added_from_daily_sale && String(item.date||'')===date &&
+      String(item.desc||'').trim()===desc);
+  }
+  if(itemIndex<0)return false;
+  const removed=invoice.invoice_items.splice(itemIndex,1)[0];
+  const removedTotal=Math.max(0,Number(removed.total??amount));
+  const removedQty=Math.max(0,Number(removed.qty??qty));
+  const paymentActivityId=String(sale.id)+':payment';
+  const hasSeparatePayment=history.some(a=>a.kind==='payment'&&String(a.sale_id||'')===paymentActivityId);
+  const removedAdvance=hasSeparatePayment?0:Math.max(0,Number(sale.advance_payment||0));
+  invoice.invoice_subtotal=Math.max(0,Number(invoice.invoice_subtotal||0)-removedTotal);
+  invoice.invoice_total=Math.max(0,Number(invoice.invoice_total??invoice.amount??0)-removedTotal);
+  invoice.amount=invoice.invoice_total;
+  invoice.invoice_qty=Math.max(0,Number(invoice.invoice_qty||0)-removedQty);
+  invoice.advance_payment=Math.max(0,Number(invoice.advance_payment||0)-removedAdvance);
+  invoice.balance_payment=Math.max(0,invoice.invoice_total-invoice.advance_payment);
+  invoice.activity_history=history.filter(a=>
+    !(a.kind==='sale_item'&&String(a.sale_id||'')===String(sale.id)) &&
+    !(a.kind==='payment'&&String(a.sale_id||'')===paymentActivityId)
+  );
+  const fragment=date+': '+(desc||'Additional sale');
+  if(invoice.desc)invoice.desc=String(invoice.desc).split(' | ').filter(part=>part!==fragment).join(' | ');
+  invoice.updated_at=nowLocal().date+' '+nowLocal().time;
+  return true;
+}
+
+function saveSale(){
+  if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');
+  if(!requireActionPassword())return;
+  if(activeBranch==='all' && !editingSale)return alert('Combined Report is view-only. Select Head Office or Bahria Enclave Office before saving a new sale.');
+  if(activeBranch==='all')return alert('Select Head Office or Bahria Enclave Office before editing a sale.');
+  const customer=document.getElementById('sCustomer').value.trim();
+  const mobile=document.getElementById('sMobile').value.trim();
+  const mobileDigits=mobile.replace(/\D/g,'');
+  if(mobile && (mobileDigits.length<10 || mobileDigits.length>15))
+    return alert('Please enter a valid mobile / WhatsApp number (10 to 15 digits).');
+  const desc=cleanDescription(document.getElementById('sDesc').value);
+  const savedCatalogItem=findSavedItemByName(desc);
+  const itemDescription=savedCatalogItem?String(savedCatalogItem.description||'').trim():'';
+  const quantity=Number(document.getElementById('sQty').value||1);
+  if(!Number.isFinite(quantity)||quantity<1||!Number.isInteger(quantity))return alert('Please enter a valid quantity (1 or more).');
+  const type=document.getElementById('sType').value;
+  const creditReceived=type==='credit_balance_received';
+  const oldBalance=type==='balance_payment'||creditReceived;
+  const isCash=type==='cash_balance'||type==='cash_full';
+  const isOnline=type==='online_balance'||type==='online_full';
+  const isCredit=type==='credit';
+  const isPaidPlusDue=type==='cash_balance'||type==='online_balance';
+  const isSplit=false;
+  const receivedBy=creditReceived?document.getElementById('sAdvanceMethod').value:document.getElementById('sBalanceMethod').value;
+  const storedType=oldBalance?'balance_payment_'+receivedBy:
+    isCash?'cash':isOnline?'online':isCredit?'credit':type;
+  if(!customer && !desc)return alert('Please enter Customer Name or Description / Item.');
+  if(oldBalance && !customer)return alert('For a balance payment, enter the customer name exactly as it appears on the credit entry.');
+  const amountValue=document.getElementById('sAmount').value.trim();
+  const receivedAmount=amountValue===''?0:Number(amountValue);
+  const rate=Math.max(0,Number(document.getElementById('sRate').value||0));
+  const enteredBalance=Number(document.getElementById('sBalancePayment').value||0);
+  let amount=isPaidPlusDue?(receivedAmount+enteredBalance):receivedAmount;
+  let advance=isPaidPlusDue?receivedAmount:0;
+  if(type==='cash_full'||type==='online_full')advance=amount;
+  const initialBalance=isPaidPlusDue?enteredBalance:((isCash||isOnline)?Math.max(0,amount-advance):0);
+  const advanceMethod=creditReceived?receivedBy:(type==='online_balance'||type==='online_full')?'online':'cash';
+  // If this customer already has an unpaid invoice in this branch, add the
+  // new daily sale as another dated invoice item instead of a separate sale.
+  const hasOpenCustomerInvoice=!editingSale && !oldBalance && !!customer &&
+    salesInBranch(activeBranch).some(x=>(x.customer||'').trim().toLowerCase()===customer.toLowerCase() &&
+      (x.type==='credit' ? customerBalance(x)>0.0001 :
+        (['cash','online'].includes(x.type) &&
+          Number(x.balance_payment||0)-Number(saleBalancePaymentInfo(x)?.amount||0)>0.0001)));
+  const openSavedInvoice=!editingSale && !oldBalance ? findOpenSavedInvoiceForCustomer(customer,activeBranch) : null;
+  // For a customer with an outstanding saved invoice, Cash/Online Received
+  // with Balance records the new item's full value as received + still due.
+  // This allows a zero-advance item: e.g. received 0 + balance 1000 = item 1000.
+  // amount already contains received + balance from the Rate × Quantity total.
+  if(!Number.isFinite(amount)||amount<0||(amount===0&&!oldBalance&&!isCredit))
+    return alert(isCredit?'Please enter a valid bill amount (0 is allowed for an unpriced credit entry).':'Please enter an amount greater than zero.');
+  if(!Number.isFinite(advance)||advance<0)return alert('Please enter a valid received amount.');
+  if(isPaidPlusDue && (!Number.isFinite(enteredBalance)||enteredBalance<0))return alert('Please enter a valid Balance Due amount.');
+  const oldRecord=editingSale?data.sales.find(x=>x.id===editingSale):null;
+  const timestamp=oldRecord?{date:oldRecord.date,time:oldRecord.time||'00:00:00'}:nowLocal();
+  const date=timestamp.date;
+  const time=timestamp.time;
+  if(editingSale){
+    const old=data.sales.find(x=>x.id===editingSale);
+    if(!canMutateRecord(old))return;
+    const oldType=old.type;
+    const oldCustomer=(old.customer||'').trim();
+    const oldCustomerKey=oldCustomer.toLowerCase();
+    const priorMode=String(old.balance_entry_mode||'').split('|').filter(Boolean);
+    if(old.received_by_role==='admin' && !priorMode.includes('admin_created'))priorMode.push('admin_created');
+    const obj={type:storedType,amount,rate,customer,mobile,desc,item_description:itemDescription,quantity,date,time,
+      advance_payment:advance,advance_method:advanceMethod,
+      payment_method:advanceMethod,balance_payment:initialBalance,
+      received_by_role:old.received_by_role||'branch',
+      received_by_user:old.received_by_user||'',
+      balance_entry_mode:[...(isPaidPlusDue?['paid_plus_due']:[]),...(priorMode.includes('admin_created')?['admin_created']:[])].join('|')};
+    Object.assign(old,obj);
+    if(String(oldType).startsWith('balance_payment') || oldBalance){
+      if(oldCustomerKey)rebuildBalanceAllocations(oldCustomer);
+      if(customer && customer.toLowerCase()!==oldCustomerKey)rebuildBalanceAllocations(customer);
+    }
+  }else if(isCredit || hasOpenCustomerInvoice || openSavedInvoice){
+    // A new item on an open customer invoice remains part of that invoice.
+    // Any amount already received on this sale is recorded as its advance.
+    const itemAdvance=isCredit?advance:
+      (isCash||isOnline?Math.max(0,amount-initialBalance):advance);
+    const credit={id:uid(),branch_id:activeBranch,type:'credit',amount,rate,customer,mobile,desc,item_description:itemDescription,quantity,date,time,
+      advance_payment:itemAdvance,advance_method:advanceMethod,balance_payment:0,
+      received_by_role:currentUserRole==='admin'?'admin':'branch',received_by_user:currentUserKey||'',
+      balance_entry_mode:currentUserRole==='admin'?'admin_created':''};
+    data.sales.push(credit);
+    if(openSavedInvoice)appendDailySaleToSavedInvoice(openSavedInvoice,credit,itemAdvance);
+    const monthlyCreditMonth=document.getElementById('summaryMonth');
+    if(monthlyCreditMonth)monthlyCreditMonth.value=monthKey(date);
+    applyUnallocatedAdvancesToCredit(customer);
+  }else{
+    const obj={id:uid(),branch_id:activeBranch,type:storedType,amount,rate,customer,mobile,desc,item_description:itemDescription,quantity,date,time,
+      advance_payment:advance,advance_method:advanceMethod,
+      payment_method:advanceMethod,balance_payment:initialBalance,
+      received_by_role:currentUserRole==='admin'?'admin':'branch',received_by_user:currentUserKey||'',
+      balance_entry_mode:[...(isPaidPlusDue?['paid_plus_due']:[]),...(currentUserRole==='admin'?['admin_created']:[])].join('|')};
+    data.sales.push(obj);
+    if(oldBalance){
+      applyBalancePayment(customer,amount,date,time,obj.id);
+      applyDailySalePaymentToSavedInvoices(customer,amount,date,time,receivedBy,obj.id);
+    }
+  }
+  persist();closeSaleModal();refreshSaleSuggestions();refreshBillCustomerList();
+  renderDateHistory();renderDashboard();renderSales();refreshManagementMenuCounts();
+}
+window.saveSale = saveSale;
+
+async function deleteSale(id){
+  if(currentUserRole!=='admin')return alert('Only Admin can delete a sale.');
+  if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');
+  if(activeBranch==='all')return alert('Select Head Office or Bahria Enclave Office before deleting a record.');
+  const record=data.sales.find(x=>x.id===id);if(!record || String(record.branch_id||'1')!==activeBranch)return alert('یہ ریکارڈ دوسرے آفس کا ہے۔');
+  if(!requireActionPassword())return;
+  if(!(await window.fozanConfirm('CONFIRM DELETE DAILY SALE\n\nCustomer: '+(record.customer||'Walk-in / No name')+'\nDescription: '+(record.desc||record.item_description||'—')+'\nAmount: Rs. '+Number(record.amount||0).toLocaleString('en-PK')+'\nDate: '+(record.date||'')+'\n\nThis record will be permanently deleted. Continue?')))return;
+  removeDailySaleFromSavedInvoice(record);
+  data.sales=data.sales.filter(x=>x.id!==id);
+  cloudDeleteRow('fozan_sales',id);
+  persist();renderDashboard();renderSales();
+}
+
+function toggleSaleMinimize(){
+  const modal=document.getElementById('saleModal');
+  modal.classList.toggle('sale-minimized');
+  if(modal.classList.contains('sale-minimized'))modal.classList.remove('sale-maximized');
+}
+function toggleSaleMaximize(){
+  const modal=document.getElementById('saleModal');
+  modal.classList.toggle('sale-maximized');
+  modal.classList.remove('sale-minimized');
+}
+function closeSaleModal(){const modal=document.getElementById('saleModal');modal.style.display='none';modal.classList.remove('sale-minimized','sale-maximized');editingSale=null}
+
+function parseStaffExpenseCloudMeta(value){
+  const m=String(value||'').match(/^\[\[FOZAN_STAFF:([^:]+):([^\]]+)\]\]/);
+  return m?{staff_id:m[1],staff_pay_type:m[2],taken_by:String(value).slice(m[0].length)}:{};
+}
+function populateExpenseStaffOptions(selected=''){
+  const el=document.getElementById('eStaff');if(!el)return;
+  el.innerHTML='<option value="">Not a staff payment</option>'+data.staff.map(x=>`<option value="${esc(x.id)}">${esc(x.name)} — ${esc(branchName(x.branch_id))}</option>`).join('');
+  el.value=selected||'';
+}
+function autoMatchExpenseStaff(){
+  const desc=(document.getElementById('eDesc')?.value||'').toLocaleLowerCase();
+  const select=document.getElementById('eStaff');if(!select)return;
+  if(!select.value){
+    const match=data.staff.find(x=>x.name&&desc.includes(String(x.name).toLocaleLowerCase()));
+    if(match)select.value=String(match.id);
+  }
+  if(/\badvance\b|\badv\b|ایڈوانس/i.test(desc))document.getElementById('eStaffPayType').value='advance';
+  else if(select.value)document.getElementById('eStaffPayType').value='salary';
+}
+function linkedStaffExpenseTotals(staff,month){
+  const rows=data.expenses.filter(e=>String(e.staff_id||'')===String(staff.id)&&String(e.date||'').slice(0,7)===month);
+  return {advance:rows.filter(e=>(e.staff_pay_type||'advance')==='advance').reduce((n,e)=>n+Number(e.amount||0),0),
+    paid:rows.filter(e=>e.staff_pay_type==='salary').reduce((n,e)=>n+Number(e.amount||0),0)};
+}
+function autoLinkExistingStaffExpenses(){
+  let changed=false;
+  data.expenses.forEach(e=>{
+    if(e.staff_id)return;
+    const desc=String(e.desc||e.description||'').trim();
+    const taken=String(e.taken_by||'').trim();
+    const branch=String(e.branch_id||'');
+    const isAdvance=/\badvance\b|\badv\b|ایڈوانس/i.test(desc);
+    const isSalary=/\bsalary\b|\bpay\b|تنخواہ/i.test(desc);
+    if(!isAdvance&&!isSalary)return;
+    const staff=data.staff.find(x=>{
+      if(!x.name)return false;
+      if(branch && String(x.branch_id||'1')!==branch)return false;
+      const name=String(x.name).trim().toLocaleLowerCase();
+      return taken.toLocaleLowerCase()===name || desc.toLocaleLowerCase().includes(name);
+    });
+    if(!staff)return;
+    e.staff_id=String(staff.id);
+    e.staff_pay_type=isAdvance?'advance':'salary';
+    changed=true;
+  });
+  if(changed)persist();
+}
+function expenseNextNumber(){const max=(data.expenses||[]).reduce((n,x)=>Math.max(n,Number(String(x.expense_no||'').replace(/^EXP-/i,''))||0),0);return 'EXP-'+String(max+1).padStart(6,'0');}
+function refreshExpenseEntrySide(){
+  const branch=document.getElementById('fpExpenseBranchLabel');if(branch)branch.textContent=String(activeBranch)==='2'?'Bahria Enclave Office':'PWD Head Office';const today=document.getElementById('fpExpenseToday');if(today)today.textContent=nowLocal().date;
+  const category=document.getElementById('eCategory');if(category){const keep=category.value;category.innerHTML='<option value="">Select Category</option>'+fozanExpenseCategories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');if(fozanExpenseCategories.includes(keep))category.value=keep;}
+  const list=document.getElementById('expenseEntryCategoryList');if(list){const icons=['▦','♟','▣','✎','🔧','⚑','▰','•••'];list.innerHTML=fozanExpenseCategories.map((x,i)=>'<div class="fp-expense-category-row"><span class="cat-icon">'+icons[i%icons.length]+'</span><span class="cat-name">'+esc(x)+'</span><button type="button" title="Rename" onclick="renameExpenseCategoryFromEntry('+i+')">✎</button><button type="button" title="Delete" onclick="deleteExpenseCategoryFromEntry('+i+')">▤</button></div>').join('');}
+  const recent=document.getElementById('expenseEntryRecentList');if(recent){const rows=[...data.expenses].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,5);recent.innerHTML=rows.length?'<table><thead><tr><th>Date</th><th>Expense No.</th><th>Category</th><th>Amount (PKR)</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(x.expense_no||'—')+'</td><td>'+esc(x.category||generalExpenseMeta(x.desc).category)+'</td><td style="text-align:right">'+money(x.amount)+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No expenses recorded yet.</div>';}
+}
+async function addExpenseCategoryFromEntry(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  const name=await window.fozanPrompt('Enter new expense category name:','');
+  if(name===null)return;
+  const clean=String(name).trim();
+  if(!clean)return;
+  if(fozanExpenseCategories.some(x=>String(x).toLowerCase()===clean.toLowerCase()))return alert('Category already exists.');
+  fozanExpenseCategories.push(clean);
+  saveExpenseCategoryList();
+  renderGeneralExpenseCategories();
+  refreshExpenseEntrySide();
+  renderGeneralExpenses();
+}
+function renameExpenseCategoryFromEntry(i){const old=fozanExpenseCategories[i];window.fozanPrompt('Rename expense category:',old).then(name=>{if(name&&name.trim()){fozanExpenseCategories[i]=name.trim();saveExpenseCategoryList();refreshExpenseEntrySide();}});}
+function deleteExpenseCategoryFromEntry(i){const old=fozanExpenseCategories[i];window.fozanConfirm('Delete category "'+old+'"? Existing records will remain.').then(ok=>{if(ok){fozanExpenseCategories.splice(i,1);if(!fozanExpenseCategories.length)fozanExpenseCategories=['Other'];saveExpenseCategoryList();refreshExpenseEntrySide();}});}
+function clearExpenseEntry(){['eAmount','eDesc','ePaidTo','eReference'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});['eCategory','eSubCategory'].forEach(id=>{const el=document.getElementById(id);if(el)el.selectedIndex=0;});const f=document.getElementById('eReceipt');if(f)f.value='';const c=document.getElementById('eDescCount');if(c)c.textContent='0 / 250';}
+function newExpense(){if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');if(activeBranch==='all')return alert('Combined Report is view-only. Select Head Office or Bahria Enclave Office to add an expense.');if(!requireActionPassword())return;window._editingExpense=null;clearExpenseEntry();populateExpenseStaffOptions();document.getElementById('eStaffPayType').value='advance';document.getElementById('eTakenBy').value='Bykia & Indrive';const n=nowLocal();document.getElementById('eDate').value=getSummaryDate()||n.date;document.getElementById('eTime').value=n.time;document.getElementById('eExpenseNo').value=expenseNextNumber();document.getElementById('ePaymentMethod').value='cash';refreshExpenseEntrySide();document.getElementById('expenseModal').style.display='flex';}
+function saveExpense(){if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');if(activeBranch==='all')return alert('Select Head Office or Bahria Enclave Office before saving an expense.');if(!requireActionPassword())return;const amount=+document.getElementById('eAmount').value,category=document.getElementById('eCategory').value;if(!(amount>0))return alert('Please enter a valid amount.');if(!category)return alert('Please select an expense category.');const staffId=document.getElementById('eStaff')?.value||'',staffPayType=document.getElementById('eStaffPayType')?.value||'advance';const receipt=document.getElementById('eReceipt')?.files?.[0];if(receipt&&receipt.size>5*1024*1024)return alert('Receipt file must be 5 MB or smaller.');const obj={amount,desc:cleanDescription(document.getElementById('eDesc').value),category,subcategory:document.getElementById('eSubCategory').value||'',payment_method:document.getElementById('ePaymentMethod').value||'cash',paid_to:cleanDescription(document.getElementById('ePaidTo').value),reference:cleanDescription(document.getElementById('eReference').value),expense_no:document.getElementById('eExpenseNo').value||expenseNextNumber(),receipt_name:receipt?receipt.name:'',taken_by:document.getElementById('eTakenBy').value||'Other',date:document.getElementById('eDate').value,time:document.getElementById('eTime').value||nowLocal().time,...(staffId?{staff_id:staffId,staff_pay_type:staffPayType}:{})};const id=window._editingExpense;if(id){const x=data.expenses.find(e=>e.id===id);if(!canMutateRecord(x,'expense'))return;Object.assign(x,obj);}else data.expenses.push({id:uid(),branch_id:activeBranch,...obj});persist();closeExpenseModal();autoLinkExistingStaffExpenses();renderDashboard();renderSales();if(currentUserRole==='admin')renderStaffPayroll();}
+function saveExpenseAndAddAnother(){saveExpense();if(document.getElementById('expenseModal').style.display==='none')newExpense();}
+async function deleteExpense(id){if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');if(activeBranch==='all')return alert('Select Head Office or Bahria Enclave Office before deleting a record.');const record=data.expenses.find(x=>x.id===id);if(!canMutateRecord(record,'expense'))return;if(!(await window.fozanConfirm('Delete this expense?')))return;data.expenses=data.expenses.filter(x=>x.id!==id);cloudDeleteRow('fozan_expenses',id);persist();renderDashboard();renderSales();if(currentUserRole==='admin')renderStaffPayroll();}
+function editExpense(id){
+  if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');
+  if(activeBranch==='all')return alert('Select Head Office or Bahria Enclave Office before editing a record.');
+  const x=data.expenses.find(e=>e.id===id);if(!canMutateRecord(x,'expense'))return;
+  document.getElementById('eAmount').value=x.amount;
+  document.getElementById('eDesc').value=x.desc||'';
+  refreshExpenseEntrySide();document.getElementById('eExpenseNo').value=x.expense_no||expenseNextNumber();document.getElementById('eCategory').value=x.category||'';document.getElementById('eSubCategory').value=x.subcategory||'';document.getElementById('ePaymentMethod').value=x.payment_method||'cash';document.getElementById('ePaidTo').value=x.paid_to||'';document.getElementById('eReference').value=x.reference||'';document.getElementById('eDescCount').textContent=(x.desc||'').length+' / 250';
+  populateExpenseStaffOptions(x.staff_id||'');document.getElementById('eStaffPayType').value=x.staff_pay_type||'advance';
+  document.getElementById('eTakenBy').value=(['Bykia','Bykia & Indrive','Rahij','Fozan','Other'].includes(x.taken_by)?(x.taken_by==='Bykia'?'Bykia & Indrive':x.taken_by):'Other');
+  document.getElementById('eDate').value=x.date;
+  document.getElementById('eTime').value=x.time||'00:00:00';
+  window._editingExpense=id;
+  document.getElementById('expenseModal').style.display='flex';
+}
+function toggleExpenseMinimize(){
+  const modal=document.getElementById('expenseModal');
+  modal.classList.toggle('sale-minimized');
+  if(modal.classList.contains('sale-minimized'))modal.classList.remove('sale-maximized');
+}
+function toggleExpenseMaximize(){
+  const modal=document.getElementById('expenseModal');
+  modal.classList.toggle('sale-maximized');
+  modal.classList.remove('sale-minimized');
+}
+function closeExpenseModal(){const modal=document.getElementById('expenseModal');modal.style.display='none';modal.classList.remove('sale-minimized','sale-maximized');window._editingExpense=null}
+
+
+
+function savedSaleCustomers(){
+  const branch=activeBranch==='all'?'all':String(activeBranch);
+  const sources=[
+    ...(Array.isArray(data.customers)?data.customers:[]),
+    ...(Array.isArray(data.invoices)?data.invoices:[]),
+    ...(Array.isArray(data.quotes)?data.quotes:[]),
+    ...(Array.isArray(data.sales)?data.sales:[])
+  ];
+  const map=new Map();
+  sources.forEach(x=>{
+    if(!x || (branch!=='all' && String(x.branch_id||'1')!==branch))return;
+    const name=String(x.name||x.display_name||x.customer||'').trim();
+    if(!name)return;
+    const key=name.toLocaleLowerCase();
+    const existing=map.get(key)||{name,mobile:x.mobile||x.work_phone||''};
+    if(!existing.mobile)existing.mobile=x.mobile||x.work_phone||'';
+    map.set(key,existing);
+  });
+  return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+function refreshSaleSuggestions(){
+  const rows=(activeBranch==='all'?data.sales:salesInBranch(activeBranch));
+  const customers=savedSaleCustomers();
+  const customerList=document.getElementById('saleCustomerSuggestions');
+  const descList=document.getElementById('saleDescriptionSuggestions');
+  if(customerList)customerList.replaceChildren(...customers.map(item=>{
+    const option=document.createElement('option');option.value=item.name;return option;
+  }));
+  // Description suggestions are deliberately not global. They are populated
+  // only for eligible receipt/credit entries and only from this customer's history.
+  if(descList)descList.replaceChildren();
+  refreshCustomerDescriptionSuggestions();
+}
+function savedCustomerDescriptions(){
+  const type=document.getElementById('sType')?.value||'';
+  if(!['balance_payment','credit'].includes(type))return [];
+  const customer=(document.getElementById('sCustomer')?.value||'').trim().toLocaleLowerCase();
+  if(!customer)return [];
+  const rows=(activeBranch==='all'?data.sales:salesInBranch(activeBranch));
+  return [...new Set(rows
+    .filter(x=>(x.customer||'').trim().toLocaleLowerCase()===customer)
+    .filter(x=>!isBalancePayment(x) && !['advance_payment','total_payment','cash_received','online_received'].includes(x.type))
+    .map(x=>cleanDescription(x.desc||'').trim()).filter(Boolean))]
+    .sort((a,b)=>a.localeCompare(b));
+}
+function customerHasSavedInvoiceForDailySale(customer){
+  const key=String(customer||'').trim().toLowerCase();
+  if(!key)return false;
+  return (data.invoices||[]).some(inv=>
+    String(inv.branch_id||'1')===String(activeBranch) &&
+    String(inv.customer||'').trim().toLowerCase()===key
+  );
+}
+function refreshCustomerDescriptionSuggestions(){
+  const list=document.getElementById('saleDescriptionSuggestions');
+  if(!list)return;
+  const values=savedCustomerDescriptions();
+  // The shared Item Register is available to every Daily Sale/customer.
+  (data.items||[]).filter(x=>x.status!=='Deleted'&&x.status!=='Inactive'&&String(x.name||'').trim())
+    .forEach(x=>values.push(String(x.name).trim()));
+  list.replaceChildren(...[...new Set(values)].map(value=>{
+    const option=document.createElement('option');option.value=value;return option;
+  }));
+}
+function applySavedItemToDailySale(){
+  const desc=document.getElementById('sDesc');
+  const detail=document.getElementById('sSavedItemDetail');
+  if(!desc)return;
+  const item=findSavedItemByName(desc.value);
+  if(!item){
+    if(detail){detail.textContent='';detail.style.display='none';}
+    delete desc.dataset.savedItemId; delete desc.dataset.savedItemTotal;
+    recalculateDailySaleFields();
+    return;
+  }
+  desc.dataset.savedItemId=String(item.id);
+  document.getElementById('sRate').value=String(Math.max(0,Number(item.rate||0)));
+  if(detail){
+    detail.textContent=[item.description?'Description: '+item.description:'',item.unit?'Unit: '+item.unit:'','Rate: '+money(item.rate||0)].filter(Boolean).join(' • ');
+    detail.style.display='block';
+  }
+  recalculateDailySaleFields();
+}
+
+function updateDailySaleSavedItemPrice(){
+  recalculateDailySaleFields();
+}
+
+function attachSmartAutocomplete(inputId,source,onChoose){
+  const input=document.getElementById(inputId);if(!input||input.dataset.smartAutocomplete)return;
+  input.dataset.smartAutocomplete='1';
+  const menu=document.createElement('div');
+  menu.className='fozan-autocomplete-menu';
+  menu.style.cssText='display:none;position:fixed;z-index:12000;max-height:230px;overflow:auto;background:#fff;border:1px solid #d8e0ea;border-radius:9px;box-shadow:0 8px 25px #14243b30;padding:4px';
+  document.body.appendChild(menu);
+  let matches=[],active=-1;
+  const close=()=>{menu.style.display='none';matches=[];active=-1;};
+  const choose=index=>{
+    const item=matches[index];if(!item)return;
+    input.value=typeof item==='string'?item:item.name;
+    if(onChoose)onChoose(item);
+    close();
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  const paint=()=>{
+    const rect=input.getBoundingClientRect();
+    menu.style.left=rect.left+'px';menu.style.top=(rect.bottom+3)+'px';
+    menu.style.width=Math.max(rect.width,240)+'px';
+    menu.innerHTML='';
+    matches.forEach((item,index)=>{
+      const label=typeof item==='string'?item:item.name;
+      const extra=typeof item==='string'?'':(item.mobile||'');
+      const option=document.createElement('div');
+      option.textContent=extra?label+'  ·  '+extra:label;
+      option.style.cssText='padding:9px 10px;border-radius:6px;cursor:pointer;color:#263449;font-size:13px';
+      option.addEventListener('mouseenter',()=>{active=index;highlight();});
+      option.addEventListener('mousedown',e=>{e.preventDefault();choose(index);});
+      menu.appendChild(option);
+    });
+    menu.style.display=matches.length?'block':'none';
+    highlight();
+  };
+  const highlight=()=>[...menu.children].forEach((node,i)=>{
+    node.style.background=i===active?'#fff0e4':'#fff';
+  });
+  input.addEventListener('input',()=>{
+    const query=input.value.trim().toLocaleLowerCase();
+    if(query.length<1){close();return;}
+    const words=query.split(/\s+/).filter(Boolean);
+    matches=source().filter(item=>{
+      const label=(typeof item==='string'?item:item.name).toLocaleLowerCase();
+      return words.every(word=>label.includes(word));
+    }).slice(0,9);
+    active=matches.length?0:-1;paint();
+  });
+  input.addEventListener('keydown',e=>{
+    if(menu.style.display!=='block')return;
+    if(e.key==='ArrowDown'){e.preventDefault();active=Math.min(active+1,matches.length-1);highlight();}
+    else if(e.key==='ArrowUp'){e.preventDefault();active=Math.max(active-1,0);highlight();}
+    else if(e.key==='Enter'&&active>=0){e.preventDefault();choose(active);}
+    else if(e.key==='Escape')close();
+  });
+  input.addEventListener('blur',()=>setTimeout(close,140));
+  window.addEventListener('resize',close);
+  window.addEventListener('scroll',close,true);
+}
+function toggleDailySalePrivacy(){
+  const stats=document.getElementById('dailyPrivateStats');
+  const ledger=document.getElementById('dailyPrivateLedger');
+  const button=document.getElementById('dailyPrivacyToggle');
+  if(!stats || !ledger || !button)return;
+  const opening=stats.classList.contains('daily-private-hidden') || stats.style.display==='none';
+  [stats,ledger].forEach(panel=>{
+    panel.classList.toggle('daily-private-hidden',!opening);
+    if(opening) panel.style.removeProperty('display');
+    else panel.style.setProperty('display','none','important');
+  });
+  /* Head Office: conceal the complete summary cards section and its daily ledger. */
+  document.body.classList.toggle('fp-head-office-summary-hidden',!opening && String(activeBranch)==='1');
+  if(opening || String(activeBranch)!=='1')document.body.classList.remove('fp-head-office-summary-hidden');
+  button.innerHTML=opening?'▣ &nbsp; Hide Daily Sale &amp; Payment Summary':'▣ &nbsp; Open Daily Sale &amp; Payment Summary';
+}
+function fillCustomerOutstandingDetails(){
+  const customerInput=document.getElementById('sCustomer');
+  const customer=(customerInput?.value||'').trim();
+  if(!customer || activeBranch==='all')return;
+  const key=customer.toLocaleLowerCase();
+  const rows=salesInBranch(activeBranch).filter(x=>(x.customer||'').trim().toLocaleLowerCase()===key);
+  if(!rows.length)return;
+
+  // Gather this customer's still-unpaid credit and cash/online balances in this branch.
+  const outstanding=rows.map(x=>{
+    const due=x.type==='credit'
+      ? customerBalance(x)
+      : ['cash','online'].includes(x.type)
+        ? Math.max(0,Number(x.balance_payment||0)-Number(saleBalancePaymentInfo(x)?.amount||0))
+        : 0;
+    return {x,due};
+  }).filter(item=>item.due>0.0001)
+    .sort((a,b)=>String(b.x.date||'').localeCompare(String(a.x.date||'')) ||
+                 String(b.x.time||'').localeCompare(String(a.x.time||'')));
+
+  const mobileField=document.getElementById('sMobile');
+  if(mobileField && !mobileField.value.trim()){
+    const withMobile=[...rows].reverse().find(x=>String(x.mobile||'').trim());
+    if(withMobile)mobileField.value=withMobile.mobile;
+  }
+
+  // Do not copy previous invoice/sale descriptions into a new Daily Sale.
+  // The operator must enter or choose the Description / Item manually.
+
+  // In a receipt entry, suggest the customer's total outstanding amount.
+  // Leave other sale types and any amount manually entered by the operator untouched.
+  const type=document.getElementById('sType')?.value||'';
+  const amountField=document.getElementById('sAmount');
+  if(['credit_balance_received','balance_payment'].includes(type) &&
+     amountField && !amountField.value.trim() && outstanding.length){
+    const total=outstanding.reduce((sum,item)=>sum+item.due,0);
+    amountField.value=Number(total.toFixed(2)).toString();
+  }
+  refreshCustomerDescriptionSuggestions();
+}
+function autofillDailySaleCustomerDetails(){
+  const name=String(document.getElementById('sCustomer')?.value||'').trim();
+  if(!name)return;
+  const match=savedSaleCustomers().find(item=>
+    String(item.name||'').trim().toLocaleLowerCase()===name.toLocaleLowerCase()
+  );
+  if(!match)return;
+  const mobileField=document.getElementById('sMobile');
+  if(mobileField)mobileField.value=String(match.mobile||'');
+}
+function setupSaleAutocomplete(){
+  attachSmartAutocomplete('sCustomer',savedSaleCustomers, item=>{
+    const mobileField=document.getElementById('sMobile');
+    if(mobileField && item && typeof item==='object')
+      mobileField.value=String(item.mobile||'');
+    fillCustomerOutstandingDetails();
+  });
+  attachSmartAutocomplete('sDesc',savedCustomerDescriptions);
+  const customerInput=document.getElementById('sCustomer');
+  if(customerInput){
+    customerInput.addEventListener('input',()=>{
