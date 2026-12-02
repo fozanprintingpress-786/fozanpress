@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fozan Printing Press — Loading V2.8.195</title>
+<title>Fozan Printing Press — Loading V2.8.232</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111c2b;color:#fff;font-family:Inter,Segoe UI,Arial,sans-serif}
 .loader-card{width:min(520px,calc(100vw - 32px));padding:34px 28px;border-radius:20px;background:#fff;color:#172335;text-align:center;box-shadow:0 24px 70px #0005;border-top:6px solid #f58220}
@@ -18,7 +18,7 @@ h1{font-size:21px;margin:0 0 8px}p{margin:0;color:#687588;font-size:13px;line-he
 <div class="loader-card">
   <div class="logo">FP</div>
   <h1>Fozan Printing Press</h1>
-  <p>Business Management System · Version 2.8.195</p>
+  <p>Business Management System · Version 2.8.232</p>
   <div class="spinner" aria-hidden="true"></div>
   <div id="status">Loading application files…</div>
   <div id="detail" role="alert"></div>
@@ -27,17 +27,17 @@ h1{font-size:21px;margin:0 0 8px}p{margin:0;color:#687588;font-size:13px;line-he
 (async function(){
   const status=document.getElementById("status");
   const detail=document.getElementById("detail");
-  const files=Array.from({length:16},(_,i)=>"part_"+String(i+1).padStart(3,"0")+".txt");
+  const files=Array.from({length:17},(_,i)=>"part_"+String(i+1).padStart(3,"0")+".txt");
   try{
     const chunks=await Promise.all(files.map(async(file,index)=>{
-      const response=await fetch("./v2_8_195/"+file+"?v=2.8.195",{cache:"no-store"});
+      const response=await fetch("./v2_8_232/"+file+"?v=2.8.232",{cache:"no-store"});
       if(!response.ok) throw new Error("Could not load "+file+" (HTTP "+response.status+")");
       const text=await response.text();
       if(!text) throw new Error("Empty application file: "+file);
       return text;
     }));
     const html=chunks.join("");
-    if(!html.includes("V2.8.195") || !html.trimStart().startsWith("<!DOCTYPE html>")){
+    if(!html.includes("V2.8.232") || !/^\\uFEFF?\\s*(?:<!--[\\s\\S]*?-->\\s*)*<!doctype html>/i.test(html)){
       throw new Error("The application package failed its version/integrity check.");
     }
     status.textContent="Starting Fozan Press…";
@@ -47,7 +47,7 @@ h1{font-size:21px;margin:0 0 8px}p{margin:0;color:#687588;font-size:13px;line-he
   }catch(error){
     status.textContent="Application could not be loaded.";
     detail.textContent=String(error && error.message ? error.message : error);
-    console.error("Fozan Press V2.8.195 loader:",error);
+    console.error("Fozan Press V2.8.232 loader:",error);
   }
 })();
 </script>
