@@ -37,7 +37,7 @@ h1{font-size:21px;margin:0 0 8px}p{margin:0;color:#687588;font-size:13px;line-he
       return text;
     }));
     const html=chunks.join("");
-    if(!html.includes("V2.8.232") || !/^\\uFEFF?\\s*(?:<!--[\\s\\S]*?-->\\s*)*<!doctype html>/i.test(html)){
+    if(!html.includes("V2.8.232") || /^\uFEFF?\s*(?:<!--[\s\S]*?-->\s*)*<!doctype html>/i.test(html)){
       throw new Error("The application package failed its version/integrity check.");
     }
     status.textContent="Starting Fozan Press…";
