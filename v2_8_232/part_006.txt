@@ -1,0 +1,1000 @@
+    x.type || '',
+    isCredit(x) ? (customerBalance(x)>0 ? 'credit udhaar customer owes unpaid' : 'paid settled') : '',
+    isBalancePayment(x) ? 'balance payment received' : '',
+    x.type==='advance_payment' ? 'advance payment received' : '',
+    x.date || '',
+    x.time || '',
+    x.amount != null ? String(x.amount) : '',
+    x.advance_payment != null ? String(x.advance_payment) : '',
+    x.balance_payment != null ? String(x.balance_payment) : ''
+  ].join(' ').toLowerCase();
+}
+function selectMonth(month){
+  if(!month)return;
+  summaryMode='month';
+  document.getElementById('summaryMonth').value=month;
+  const current=getSummaryDate();
+  if(monthKey(current)!==month){
+    document.getElementById('summaryDate').value=month+'-01';
+  }
+  renderDashboard();
+  renderSales();
+}
+function changeMonth(step){
+  const month=getSummaryMonth();
+  const [y,m]=month.split('-').map(Number);
+  const d=new Date(y,m-1+step,1);
+  selectMonth(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);
+}
+
+function showCreditDetails(){
+  const host=document.getElementById('creditDetailsContent');
+  const modal=document.getElementById('creditDetailsModal');
+  if(!host||!modal)return;
+
+  // Include only credit bills or cash/online bills with an unpaid balance.
+  // Fully paid entries (remaining amount = 0) are intentionally excluded.
+  const entries=visibleSales().filter(x=>['credit','cash','online'].includes(x.type))
+    .map(x=>{
+      const due=x.type==='credit'
+        ? customerBalance(x)
+        : Math.max(0,Number(x.balance_payment||0)-Number(saleBalancePaymentInfo(x)?.amount||0));
+      const paid=x.type==='credit'
+        ? Math.max(0,Number(x.advance_payment||0))+Math.max(0,Number(x.balance_payment||0))
+        : Math.max(0,Number(x.advance_payment||0))+Math.max(0,Number(saleBalancePaymentInfo(x)?.amount||0));
+      return {x,due,paid};
+    })
+    .filter(e=>e.due>0.0001)
+    .sort((a,b)=>String(a.x.customer||'').localeCompare(String(b.x.customer||'')) ||
+      String(b.x.date||'').localeCompare(String(a.x.date||'')) ||
+      String(b.x.time||'').localeCompare(String(a.x.time||'')));
+
+  const totalDue=entries.reduce((sum,e)=>sum+e.due,0);
+  const grouped=new Map();
+  entries.forEach(({x,due,paid})=>{
+    const name=(x.customer||'Customer not named').trim();
+    const key=name.toLowerCase();
+    if(!grouped.has(key))grouped.set(key,{name,mobile:x.mobile||'',items:[],due:0});
+    const group=grouped.get(key);
+    if(!group.mobile&&x.mobile)group.mobile=x.mobile;
+    group.due+=due;
+    group.items.push({x,due,paid});
+  });
+
+  if(!entries.length){
+    host.innerHTML='<div class="empty">No customers with outstanding credit or balance found in this branch selection.</div>';
+  }else{
+    const groups=[...grouped.values()].filter(group=>group.due>0.0001)
+      .sort((a,b)=>b.due-a.due||a.name.localeCompare(b.name));
+    host.innerHTML='<div class="credit-details-total"><div><small>Total Outstanding Credit / Balance</small><br><strong>'+money(totalDue)+'</strong></div><div><small>Customers with Due</small><br><b>'+groups.length+'</b></div><div><small>Unpaid Bills</small><br><b>'+entries.length+'</b></div></div>'+
+      groups.map(group=>{
+        const rows=group.items.map(({x,due,paid})=>{
+          const status=paid>0.0001?'PARTIALLY PAID':'DUE';
+          const branch=activeBranch==='all'?'<br><small>'+esc(branchName(x.branch_id||'1'))+'</small>':'';
+          return '<tr><td>'+esc(x.date||'—')+branch+'</td><td>'+esc(x.desc||'—')+'</td><td>'+money(x.amount||0)+'</td><td class="credit-paid">'+money(paid)+'</td><td class="credit-open">'+money(due)+'</td><td>'+status+'</td></tr>';
+        }).join('');
+        return '<section class="credit-customer-group"><div class="credit-customer-title"><div><strong>'+esc(group.name)+'</strong><div class="notice">'+(group.mobile?'Mobile: '+esc(group.mobile):'Mobile not available')+'</div></div><div class="credit-customer-due">Remaining: '+money(group.due)+'</div></div><div class="credit-details-table"><table><thead><tr><th>Bill Date</th><th>Description</th><th>Bill Amount</th><th>Paid</th><th>Remaining</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div></section>';
+      }).join('');
+  }
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden','false');
+}
+function closeCreditDetails(){
+  const modal=document.getElementById('creditDetailsModal');
+  if(!modal)return;
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden','true');
+}
+document.addEventListener('keydown',function(event){
+  if(event.key==='Escape')closeCreditDetails();
+});
+
+function calculateTotals(filterFn,branchOverride){
+  let cash=0,online=0,credit=0,advance=0,balancePayment=0,cashBalancePayment=0,onlineBalancePayment=0,expenses=0;
+  const totalsSales=branchOverride==null?visibleSales():(String(branchOverride)==='all'?data.sales.filter(x=>!['routine_item','routine_payment'].includes(x.type)):salesInBranch(branchOverride));
+  const totalsExpenses=branchOverride==null?visibleExpenses():(String(branchOverride)==='all'?data.expenses:expensesInBranch(branchOverride));
+  totalsSales.forEach(x=>{
+    if(!filterFn(x.date))return;
+    const amount=Number(x.amount||0);
+    // Admin-entered sales/payments remain visible in the Daily Sales ledger,
+    // but are excluded from branch cash, online, expenses and cash-in-hand totals.
+    // Their received amount is shown separately in the Admin Total summary.
+    if(isAdminReceivedRecord(x))return;
+    if(x.type==='cash_received')cash+=amount;
+    // Total Payment entries appear only in the Daily Sales ledger.
+    // They must not change Cash Payment, Online Payment, Cash In Hand,
+    // Total Credit Sale, Total Expenses, or Cash + Online Total.
+    if(x.type==='cash'){
+      cash+=x.balance_entry_mode==='paid_plus_due' ? Number(x.advance_payment||0) :
+        ((Number(x.advance_payment||0)>0 || Number(x.balance_payment||0)>0) ? Number(x.advance_payment||0) : amount);
+      credit+=Math.max(0,Number(x.balance_payment||0)-Number(saleBalancePaymentInfo(x)?.amount||0));
+    }
+    if(x.type==='online_received')online+=amount;
+    if(x.type==='online'){
+      online+=x.balance_entry_mode==='paid_plus_due' ? Number(x.advance_payment||0) :
+        ((Number(x.advance_payment||0)>0 || Number(x.balance_payment||0)>0) ? Number(x.advance_payment||0) : amount);
+      credit+=Math.max(0,Number(x.balance_payment||0)-Number(saleBalancePaymentInfo(x)?.amount||0));
+    }
+    if(x.type==='credit'){credit+=customerBalance(x);advance+=Number(x.advance_payment||0);if((x.advance_method||'cash')==='online')online+=Number(x.advance_payment||0);else cash+=Number(x.advance_payment||0);}
+    if(x.type==='advance_payment'){const received=Math.max(0,amount-Number(x.balance_payment||0));advance+=received;if((x.advance_method||'cash')==='online')online+=received;else cash+=received;}
+    if(isBalancePayment(x)){
+      balancePayment+=amount;
+      if(balanceMethod(x)==='online')onlineBalancePayment+=amount;
+      else cashBalancePayment+=amount;
+    }
+  });
+  totalsExpenses.forEach(x=>{if(filterFn(x.date))expenses+=Number(x.amount||0);});
+  const cashInHand=cash+cashBalancePayment-expenses;
+  const onlineTotal=online+onlineBalancePayment;
+
+  return {cash,online:onlineTotal,credit,advance,balancePayment,cashBalancePayment,onlineBalancePayment,expenses,cashInHand,net:cashInHand+onlineTotal+advance};
+}
+function monthlyTotals(month){return calculateTotals(date=>monthKey(date)===month);}
+
+function renderDateHistory(){
+  const el=document.getElementById('dateHistory');
+  if(!el)return;
+  el.style.display='none';
+  const dates=[...new Set([
+    ...visibleSales().map(x=>x.date).filter(Boolean),
+    ...visibleExpenses().map(x=>x.date).filter(Boolean)
+  ])].sort().reverse();
+  if(!dates.length){el.innerHTML='';return;}
+  const current=getSummaryDate();
+  el.innerHTML='<span class="notice" style="padding:7px 4px">Saved dates:</span>'+
+    dates.map(d=>`<button class="${d===current?'primary':'muted'}" style="padding:7px 10px" onclick="selectDate('${d}')">${d}</button>`).join('');
+}
+function changeDate(step){
+  const current=getSummaryDate();
+  const d=new Date(current+'T12:00:00'); d.setDate(d.getDate()+step);
+  const value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  summaryMode='date'; document.getElementById('summaryDate').value=value;
+  document.getElementById('summaryMonth').value=monthKey(value); renderDashboard(); renderSales();
+}
+function selectDate(date){
+  summaryMode='date';
+  document.getElementById('summaryDate').value=date;
+  renderDashboard();
+  renderSales();
+}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function esc(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+
+function totals(date){return calculateTotals(d=>!date || d===date);}
+
+function toggleMonthlyDues(){
+  const panel=document.getElementById('monthlyDuesPanel');
+  const layout=document.querySelector('.main-layout');
+  const button=document.getElementById('duesToggle');
+  if(!panel||!layout||!button)return;
+  const collapsed=panel.classList.toggle('collapsed');
+  layout.classList.toggle('dues-collapsed',collapsed);
+  button.textContent=collapsed?'▶ Open':'◀';
+  button.setAttribute('aria-label',collapsed?'Expand monthly credit and balance':'Collapse monthly credit and balance');
+  button.title=collapsed?'Expand monthly credit and balance':'Collapse monthly credit and balance';
+}
+
+function toggleBillGenerator(){
+  const panel=document.getElementById('billGeneratorPanel');
+  const content=document.getElementById('billGeneratorContent');
+  const button=document.getElementById('billPanelToggle');
+  if(!panel||!content||!button)return;
+  const collapsed=panel.classList.toggle('bill-collapsed');
+  content.style.display=collapsed?'none':'';
+  button.textContent=collapsed?'+':'−';
+  button.setAttribute('aria-label',collapsed?'Open Customer Bill Generator':'Close Customer Bill Generator');
+  button.title=collapsed?'Open bill generator':'Close bill generator';
+}
+
+let monthlyDuesFilter='all';
+function setMonthlyDuesFilter(filter){
+  monthlyDuesFilter=['all','credit','balance'].includes(filter)?filter:'all';
+  renderMonthlyDues();
+}
+
+function renderMonthlyDues(){
+  const host=document.getElementById('monthlyDues');
+  if(!host)return;
+  const month=getSummaryMonth();
+  const monthSales=visibleSales().filter(x=>monthKey(x.date)===month && ['credit','cash','online'].includes(x.type));
+  const entries=monthSales.map(x=>{
+    const originalDue=x.type==='credit'
+      ? Math.max(0,Number(x.amount||0)-Number(x.advance_payment||0))
+      : Math.max(0,Number(x.balance_payment||0));
+    const due=x.type==='credit' ? customerBalance(x) : Math.max(0,Number(x.balance_payment||0)-Number(saleBalancePaymentInfo(x)?.amount||0));
+    const paid=Math.max(0,originalDue-due);
+    return {x,due,paid,originalDue,status:due<=0.0001?'PAID':paid>0.0001?'PARTIALLY PAID':'DUE'};
+  }).filter(e=>e.originalDue>0.0001 && e.due>0.0001);
+  const creditEntries=entries.filter(e=>e.x.type==='credit');
+  const balanceEntries=entries.filter(e=>e.x.type!=='credit');
+  const creditOutstanding=creditEntries.reduce((sum,e)=>sum+e.due,0);
+  const balanceOutstanding=balanceEntries.reduce((sum,e)=>sum+e.due,0);
+  const outstanding=creditOutstanding+balanceOutstanding;
+  document.getElementById('duesMonthLabel').textContent=monthLabel(month)+' • '+(activeBranch==='all'?'Both Offices':branchName(activeBranch));
+  const filteredEntries=entries.filter(e=>monthlyDuesFilter==='all'||(monthlyDuesFilter==='credit'?e.x.type==='credit':e.x.type!=='credit'));
+  const filterBar='<div class="dues-filter-tabs" role="group" aria-label="Filter credit and balance"><button type="button" class="'+(monthlyDuesFilter==='all'?'active':'')+'" onclick="setMonthlyDuesFilter(\'all\')">All <b>'+entries.length+'</b></button><button type="button" class="'+(monthlyDuesFilter==='credit'?'active':'')+'" onclick="setMonthlyDuesFilter(\'credit\')">Credit <b>'+creditEntries.length+'</b></button><button type="button" class="'+(monthlyDuesFilter==='balance'?'active':'')+'" onclick="setMonthlyDuesFilter(\'balance\')">Balance <b>'+balanceEntries.length+'</b></button></div>';
+  const summary='<div class="due-summary dues-three-summary"><div><small>Credit Due</small><strong style="color:#c62828">'+money(creditOutstanding)+'</strong></div><div><small>Balance Due</small><strong style="color:#b56b0a">'+money(balanceOutstanding)+'</strong></div><div><small>Total Due</small><strong style="color:#1769aa">'+money(outstanding)+'</strong></div></div>';
+  if(!entries.length){host.innerHTML=filterBar+summary+'<div class="empty">No credit or balance entries for this month.</div>';return;}
+  if(!filteredEntries.length){host.innerHTML=filterBar+summary+'<div class="empty">No '+(monthlyDuesFilter==='credit'?'credit':'balance')+' entries for this month.</div>';return;}
+  const sorted=filteredEntries.sort((a,b)=>{
+    const rank=e=>e.status==='DUE'?0:e.status==='PARTIALLY PAID'?1:2;
+    return rank(a)-rank(b)||String(b.x.date||'').localeCompare(String(a.x.date||''))||String(b.x.time||'').localeCompare(String(a.x.time||''));
+  });
+  host.innerHTML=filterBar+summary+'<div class="dues-filter-caption">Showing '+(monthlyDuesFilter==='all'?'all open entries':monthlyDuesFilter==='credit'?'credit entries only':'balance entries only')+'</div>'+sorted.map(({x,due,paid,originalDue,status})=>{
+    const typeLabel=x.type==='credit'?'Credit Sale':'Balance Due';
+    const branch=activeBranch==='all'?'<div class="due-meta">'+esc(branchName(x.branch_id||'1'))+'</div>':'';
+    return '<div class="due-item '+(status==='PAID'?'paid':status==='PARTIALLY PAID'?'partial':'')+'"><div class="due-item-head"><div><div class="due-customer">'+esc(x.customer||'Customer not named')+'</div><div class="due-product">'+esc(x.desc||'Product detail not entered')+'</div></div><div class="due-amount">'+money(due)+'</div></div><div class="due-meta">'+esc(x.date||'')+' • '+typeLabel+' • Bill/Due '+money(originalDue)+'</div>'+(paid>0.0001?'<div class="due-meta">Received: '+money(paid)+'</div>':'')+branch+'<span class="due-status">'+status+'</span></div>';
+  }).join('');
+}
+
+
+function getCustomerFormValue(id){return (document.getElementById(id)?.value||'').trim();}
+function getCustomerFormChecked(id){return !!document.getElementById(id)?.checked;}
+
+function showFozanTopNotification(message){
+  let box=document.getElementById('fozanTopNotification');
+  if(!box){
+    box=document.createElement('div');
+    box.id='fozanTopNotification';
+    box.setAttribute('role','status');
+    box.setAttribute('aria-live','polite');
+    document.body.appendChild(box);
+  }
+  box.textContent=message;
+  box.classList.add('success','show');
+  clearTimeout(window.fozanTopNotificationTimer);
+  window.fozanTopNotificationTimer=setTimeout(()=>box.classList.remove('show'),3500);
+}
+
+async function saveManagedCustomer(){
+  if(!Array.isArray(data.customers))data.customers=[];
+  const name=getCustomerFormValue('manageCustomerName');
+  if(!name){alert('Customer Display Name is required.');document.getElementById('manageCustomerName')?.focus();return;}
+  const type=document.querySelector('input[name="managedCustomerType"]:checked')?.value||'Business';
+  const mobile=getCustomerFormValue('manageCustomerMobile');
+  const company=getCustomerFormValue('manageCustomerCompany');
+  const existingId=window.editingManagedCustomerId||'';
+  if(existingId && currentUserRole!=='admin'){alert('Only Admin can edit a customer.');return;}
+  const normalizeCustomerText=value=>String(value||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase();
+  const normalizeCustomerPhone=value=>String(value||'').replace(/\\D/g,'');
+  const normalizedName=normalizeCustomerText(name);
+  const normalizedMobile=normalizeCustomerPhone(mobile);
+  // Prevent duplicate customers across BOTH branches. A matching mobile is
+  // always a duplicate; a matching name is a duplicate when either phone is
+  // missing or both phone numbers match. Same-name customers with different
+  // phone numbers are still allowed.
+  const duplicate=data.customers.find(c=>{
+    if(String(c.id)===String(existingId))return false;
+    const savedName=normalizeCustomerText(c.name||c.display_name);
+    const savedMobile=normalizeCustomerPhone(c.mobile||c.work_phone);
+    const sameMobile=normalizedMobile && savedMobile && normalizedMobile===savedMobile;
+    const sameName=normalizedName && savedName===normalizedName;
+    return Boolean(sameMobile || (sameName && (!normalizedMobile || !savedMobile || normalizedMobile===savedMobile)));
+  });
+  if(duplicate){
+    const sameMobile=normalizedMobile && normalizeCustomerPhone(duplicate.mobile||duplicate.work_phone)===normalizedMobile;
+    alert(sameMobile?'This mobile number is already registered to '+(duplicate.name||'another customer')+'. Please use the existing customer.':'A customer with this name is already saved. Please check the customer list before adding again.');
+    return;
+  }
+  const obj={
+    id:existingId||uid(),type,name,display_name:name,
+    salutation:getCustomerFormValue('manageCustomerSalutation'),
+    first_name:getCustomerFormValue('manageCustomerFirstName'),
+    last_name:getCustomerFormValue('manageCustomerLastName'),
+    company,mobile,work_phone:getCustomerFormValue('manageCustomerWorkPhone'),
+    email:getCustomerFormValue('manageCustomerEmail'),website:getCustomerFormValue('manageCustomerWebsite'),
+    tax_no:getCustomerFormValue('manageCustomerTaxNo'),
+    opening_balance:Number(getCustomerFormValue('manageCustomerOpeningBalance')||0),
+    company_id:getCustomerFormValue('manageCustomerCompanyId'),
+    currency:getCustomerFormValue('manageCustomerCurrency')||'PKR',
+    tax_rate:getCustomerFormValue('manageCustomerTaxRate'),
+    payment_terms:getCustomerFormValue('manageCustomerPaymentTerms')||'Due on Receipt',
+    portal_language:getCustomerFormValue('manageCustomerPortalLanguage')||'English',
+    portal_access:getCustomerFormChecked('manageCustomerPortalAccess'),
+    address:getCustomerFormValue('manageBillingAddress')||getCustomerFormValue('manageCustomerWebsite'),
+    billing:{attention:getCustomerFormValue('manageBillingAttention'),country:getCustomerFormValue('manageBillingCountry'),address:getCustomerFormValue('manageBillingAddress')||getCustomerFormValue('manageCustomerWebsite'),city:getCustomerFormValue('manageBillingCity'),state:getCustomerFormValue('manageBillingState'),postal:getCustomerFormValue('manageBillingPostal'),phone:getCustomerFormValue('manageBillingPhone')},
+    shipping:{attention:getCustomerFormValue('manageShippingAttention'),country:getCustomerFormValue('manageShippingCountry'),address:getCustomerFormValue('manageShippingAddress'),city:getCustomerFormValue('manageShippingCity'),state:getCustomerFormValue('manageShippingState'),postal:getCustomerFormValue('manageShippingPostal'),phone:getCustomerFormValue('manageShippingPhone')},
+    contact_persons:[...document.querySelectorAll('.zoho-contact-card')].map(card=>({first:card.querySelector('.cp-first')?.value||'',last:card.querySelector('.cp-last')?.value||'',email:card.querySelector('.cp-email')?.value||'',mobile:card.querySelector('.cp-mobile')?.value||''})),
+    custom1:getCustomerFormValue('manageCustomerCustom1'),custom2:getCustomerFormValue('manageCustomerCustom2'),
+    remarks:getCustomerFormValue('manageCustomerRemarks'),
+    branch_id:existingId?(data.customers.find(c=>String(c.id)===String(existingId))?.branch_id||'1'):(activeBranch==='all'?'1':activeBranch)
+  };
+  if(existingId){const i=data.customers.findIndex(c=>c.id===existingId);if(i>=0)data.customers[i]={...data.customers[i],...obj};}
+  else data.customers.push(obj);
+  persist();window.editingManagedCustomerId='';
+  if(window.pendingInvoiceCustomerInput){
+    window.pendingInvoiceCustomerInput.value=obj.name;
+    autofillInvoiceCustomerDetails();
+    window.pendingInvoiceCustomerInput=null;
+  }
+  refreshSavedInvoiceCustomerOptions();
+  refreshSaleSuggestions();refreshBillCustomerList();
+  resetManagedCustomerForm();renderManagedCustomers();refreshManagementMenuCounts();
+
+  // Confirm this customer reached the shared cloud register before reporting success.
+  if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED){
+    try{
+      const deletedCheck=await supabaseClient.from('fozan_shared_records').select('id')
+        .eq('id','deleted_customers:'+String(obj.id)).maybeSingle();
+      if(deletedCheck.error)throw deletedCheck.error;
+      if(deletedCheck.data){
+        data.customers=data.customers.filter(c=>String(c.id)!==String(obj.id));
+        localStorage.setItem(KEY,JSON.stringify(data));
+        renderManagedCustomers();
+        alert('This customer was deleted from another device. Please add it again as a new customer if required.');
+        return;
+      }
+      const {error}=await supabaseClient.from('fozan_shared_records').upsert({
+        id:'customers:'+String(obj.id),
+        record_type:'customers',
+        branch_id:String(obj.branch_id||'1'),
+        payload:obj,
+        updated_at:new Date().toISOString()
+      },{onConflict:'id'});
+      if(error)throw error;
+      cloudStatus('Customer saved • shared on all PCs',true);
+      showFozanTopNotification('Customer saved successfully.');
+    }catch(error){
+      console.error('Customer cloud save error:',error);
+      cloudStatus('Customer saved on this PC, but cloud sync failed: '+(error.message||'Unknown error'));
+      alert('Customer is saved on this PC, but could not sync to other PCs. Cloud error: '+(error.message||'Unknown error'));
+    }
+  }else if(CLOUD_ENABLED){
+    showFozanTopNotification('Customer saved on this PC. Cloud is not ready yet, so it has not been shared with other PCs.');
+  }else{
+    showFozanTopNotification('Customer saved successfully on this PC.');
+  }
+}
+function resetManagedCustomerForm(){
+  window.editingManagedCustomerId='';
+  const ids=['manageCustomerName','manageCustomerSalutation','manageCustomerFirstName','manageCustomerLastName','manageCustomerCompany','manageCustomerEmail','manageCustomerWorkPhone','manageCustomerMobile','manageCustomerWebsite','manageCustomerTaxNo','manageCustomerOpeningBalance','manageCustomerCompanyId','manageCustomerTaxRate','manageBillingAttention','manageBillingAddress','manageBillingCity','manageBillingState','manageBillingPostal','manageBillingPhone','manageShippingAttention','manageShippingAddress','manageShippingCity','manageShippingState','manageShippingPostal','manageShippingPhone','manageCustomerCustom1','manageCustomerCustom2','manageCustomerRemarks'];
+  ids.forEach(id=>{const e=document.getElementById(id);if(e)e.value=id==='manageCustomerOpeningBalance'?'0':'';});
+  ['manageCustomerCurrency','manageCustomerPaymentTerms','manageCustomerPortalLanguage'].forEach(id=>{const e=document.getElementById(id);if(e)e.selectedIndex=0;});
+  ['manageCustomerPortalAccess','sameAsBilling'].forEach(id=>{const e=document.getElementById(id);if(e)e.checked=false;});
+  document.querySelector('input[name="managedCustomerType"][value="Business"]')?.click();
+  document.getElementById('customerContactPersons').innerHTML='';
+  document.getElementById('customerFormHeading').textContent='Add Customer';
+  initCustomerDisplayNameChoices();
+  switchCustomerTab('other');
+}
+function editManagedCustomer(id){
+  if(currentUserRole!=='admin'){alert('Only Admin can edit a customer.');return;}
+  const c=data.customers.find(x=>String(x.id)===String(id));if(!c)return;
+  resetManagedCustomerForm();window.editingManagedCustomerId=c.id;
+  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v??'';};
+  set('manageCustomerName',c.name);set('manageCustomerSalutation',c.salutation);set('manageCustomerFirstName',c.first_name);set('manageCustomerLastName',c.last_name);
+  set('manageCustomerCompany',c.company);set('manageCustomerEmail',c.email);set('manageCustomerWorkPhone',c.work_phone);set('manageCustomerMobile',c.mobile);set('manageCustomerWebsite',c.website);
+  initCustomerDisplayNameChoices();set('manageCustomerName',c.name);refreshCustomerDisplayNameChoices();
+  set('manageCustomerTaxNo',c.tax_no);set('manageCustomerOpeningBalance',c.opening_balance??0);set('manageCustomerCompanyId',c.company_id);set('manageCustomerCurrency',c.currency||'PKR');set('manageCustomerTaxRate',c.tax_rate);set('manageCustomerPaymentTerms',c.payment_terms);set('manageCustomerPortalLanguage',c.portal_language);
+  set('manageBillingAttention',c.billing?.attention);set('manageBillingCountry',c.billing?.country||'Pakistan');set('manageBillingAddress',c.billing?.address||c.address);set('manageBillingCity',c.billing?.city);set('manageBillingState',c.billing?.state);set('manageBillingPostal',c.billing?.postal);set('manageBillingPhone',c.billing?.phone);
+  set('manageShippingAttention',c.shipping?.attention);set('manageShippingCountry',c.shipping?.country||'Pakistan');set('manageShippingAddress',c.shipping?.address);set('manageShippingCity',c.shipping?.city);set('manageShippingState',c.shipping?.state);set('manageShippingPostal',c.shipping?.postal);set('manageShippingPhone',c.shipping?.phone);
+  set('manageCustomerCustom1',c.custom1);set('manageCustomerCustom2',c.custom2);set('manageCustomerRemarks',c.remarks);
+  document.querySelector('input[name="managedCustomerType"][value="'+(c.type||'Business')+'"]')?.click();
+  document.getElementById('manageCustomerPortalAccess').checked=!!c.portal_access;
+  (c.contact_persons||[]).forEach(cp=>addCustomerContactPerson(cp));
+  document.getElementById('customerFormHeading').textContent='Edit Customer';
+  switchCustomerTab('other');
+}
+function toggleCustomerMinimize(){
+  const section=document.getElementById('side-customers');
+  if(!section)return;
+  section.classList.toggle('customer-window-minimized');
+  if(section.classList.contains('customer-window-minimized'))section.classList.remove('customer-window-maximized');
+}
+function toggleCustomerMaximize(){
+  const section=document.getElementById('side-customers');
+  if(!section)return;
+  section.classList.remove('customer-window-minimized');
+  const maximized=section.classList.toggle('customer-window-maximized');
+  section.classList.toggle('customer-windowed',!maximized);
+  const button=document.getElementById('customerWindowMaximize');
+  if(button){
+    button.textContent=maximized?'❐':'□';
+    button.title=maximized?'Restore':'Maximize';
+    button.setAttribute('aria-label',maximized?'Restore':'Maximize');
+  }
+}
+function resetCustomerWindow(){
+  const section=document.getElementById('side-customers');
+  if(!section)return;
+  section.classList.remove('customer-window-minimized','customer-window-maximized');
+  section.classList.add('customer-windowed');
+  const button=document.getElementById('customerWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+}
+function closeCustomerForm(){
+  const section=document.getElementById('side-customers');
+  if(section){
+    section.classList.remove('customer-window-minimized','customer-window-maximized','customer-windowed');
+    section.style.removeProperty('position');
+    section.style.removeProperty('inset');
+    section.style.removeProperty('z-index');
+  }
+  document.querySelectorAll('.side-view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.side-link').forEach(el=>el.classList.remove('active'));
+  document.body.classList.remove('customer-form-open');
+  const home=window._invoiceCustomerViewHome;
+  if(section && home && home.parent && home.parent.isConnected){
+    if(home.next && home.next.parentNode===home.parent)home.parent.insertBefore(section,home.next);
+    else home.parent.appendChild(section);
+  }
+  window._invoiceCustomerViewHome=null;
+}
+function refreshCustomerDisplayNameChoices(){
+  const input=document.getElementById('manageCustomerName');
+  const list=document.getElementById('manageCustomerNameChoices');
+  if(!input||!list)return;
+  const salutation=(document.getElementById('manageCustomerSalutation')?.value||'').trim();
+  const first=(document.getElementById('manageCustomerFirstName')?.value||'').trim();
+  const last=(document.getElementById('manageCustomerLastName')?.value||'').trim();
+  const company=(document.getElementById('manageCustomerCompany')?.value||'').trim();
+  const business=document.querySelector('input[name="managedCustomerType"]:checked')?.value!=='Individual';
+  const contact=[salutation,first,last].filter(Boolean).join(' ').trim();
+  const plainContact=[first,last].filter(Boolean).join(' ').trim();
+  const proposed=(business&&company)?company:(plainContact||contact);
+  const previousAuto=input.dataset.autoProposedDisplayName||'';
+  const current=input.value.trim();
+  // Auto-fill new/previously auto-filled values, but never overwrite a manually edited display name.
+  if(proposed&&(!current||current===previousAuto)){
+    input.value=proposed;
+    input.dataset.autoProposedDisplayName=proposed;
+  }else if(!proposed&&current===previousAuto){
+    input.value='';
+    input.dataset.autoProposedDisplayName='';
+  }
+  const choices=[company,contact,plainContact].filter((v,i,a)=>v&&a.findIndex(x=>x.toLocaleLowerCase()===v.toLocaleLowerCase())===i);
+  const displayValue=input.value.trim();
+  list.innerHTML='';
+  choices.forEach(value=>{
+    const option=document.createElement('option');
+    option.value=value;
+    list.appendChild(option);
+  });
+  // Keep a previously saved/custom display name selectable while editing.
+  if(displayValue&&!choices.some(v=>v.toLocaleLowerCase()===displayValue.toLocaleLowerCase())){
+    const option=document.createElement('option');
+    option.value=displayValue;
+    list.appendChild(option);
+  }
+}
+function initCustomerDisplayNameChoices(){
+  ['manageCustomerSalutation','manageCustomerFirstName','manageCustomerLastName','manageCustomerCompany'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el&&!el.dataset.displayNameChoicesBound){
+      el.addEventListener('input',refreshCustomerDisplayNameChoices);
+      el.addEventListener('change',refreshCustomerDisplayNameChoices);
+      el.dataset.displayNameChoicesBound='1';
+    }
+  });
+  const typeRadios=document.querySelectorAll('input[name="managedCustomerType"]');
+  typeRadios.forEach(el=>{if(!el.dataset.displayNameTypeBound){el.addEventListener('change',refreshCustomerDisplayNameChoices);el.dataset.displayNameTypeBound='1';}});
+  refreshCustomerDisplayNameChoices();
+}
+function toggleCustomerBusinessFields(){
+  const business=document.querySelector('input[name="managedCustomerType"]:checked')?.value!=='Individual';
+  document.querySelectorAll('.business-only').forEach(el=>el.style.display=business?'':'none');
+}
+function toggleCustomerExtraFields(){const e=document.getElementById('customerExtraFields');e.hidden=!e.hidden;}
+function switchCustomerTab(tab){
+  document.querySelectorAll('.zoho-customer-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.ctab===tab));
+  document.querySelectorAll('.zoho-tab-content').forEach(e=>e.classList.toggle('active',e.id==='customerTab-'+tab));
+}
+function addCustomerContactPerson(v={}){
+  const wrap=document.getElementById('customerContactPersons');if(!wrap)return;
+  const card=document.createElement('div');card.className='zoho-contact-card';
+  card.innerHTML='<div class="zoho-inline-inputs"><input class="cp-first" placeholder="First Name"><input class="cp-last" placeholder="Last Name"><input class="cp-email" placeholder="Email"><input class="cp-mobile" placeholder="Mobile"><button type="button" class="admin-row-delete cp-remove">Remove</button></div>';
+  wrap.appendChild(card);
+  card.querySelector('.cp-remove').addEventListener('click',()=>card.remove());
+  card.querySelector('.cp-first').value=v.first||'';card.querySelector('.cp-last').value=v.last||'';card.querySelector('.cp-email').value=v.email||'';card.querySelector('.cp-mobile').value=v.mobile||'';
+}
+function copyBillingToShipping(){
+  if(!getCustomerFormChecked('sameAsBilling'))return;
+  const pairs=[['Attention','Attention'],['Country','Country'],['Address','Address'],['City','City'],['State','State'],['Postal','Postal'],['Phone','Phone']];
+  pairs.forEach(([a,b])=>{const x=document.getElementById('manageBilling'+a),y=document.getElementById('manageShipping'+b);if(x&&y)y.value=x.value;});
+}
+function toggleSavedCustomers(){
+  const panel=document.getElementById('savedCustomersPrivate');
+  const button=document.getElementById('customerPrivacyToggle');
+  if(!panel||!button)return;
+  const opening=panel.classList.contains('daily-private-hidden');
+  panel.classList.toggle('daily-private-hidden',!opening);
+  button.innerHTML=opening?'▣ Hide Saved Customers':'▣ Show Saved Customers';
+}
+function renderManagedCustomers(){
+  const el=document.getElementById('managedCustomerList');if(!el)return;
+  if(!Array.isArray(data.customers))data.customers=[];
+  const q=(document.getElementById('manageCustomerSearch')?.value||'').toLowerCase();
+  // Admin sees the complete shared customer register; each branch sees only its own records.
+  const customerBranch=currentUserRole==='admin'?'all':String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1');
+  const rows=data.customers.filter(c=>(customerBranch==='all'||String(c.branch_id||'1')===customerBranch)&&[c.name,c.mobile,c.company,c.address].some(v=>String(v||'').toLowerCase().includes(q)));
+  const count=document.getElementById('customerNavCount');if(count)count.textContent=String(rows.length);
+  el.innerHTML=rows.length?'<div style="overflow-x:auto"><table class="admin-data-table"><thead><tr><th>Customer</th><th>Mobile</th><th>Company</th><th>Address</th><th></th></tr></thead><tbody>'+
+    rows.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.mobile||'—')+'</td><td>'+esc(c.company||'—')+'</td><td>'+esc(c.address||c.billing?.address||'—')+'</td><td>'+(currentUserRole==='admin'?'<button class="invoice-view-btn" data-id="'+esc(c.id)+'" onclick="editManagedCustomer(this.dataset.id)">Edit</button> <button class="admin-row-delete" data-id="'+esc(c.id)+'" onclick="deleteManagedCustomer(this.dataset.id)">Delete</button>':'View only')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No customers saved yet.</div>';
+}
+async function deleteManagedCustomer(id){
+  if(currentUserRole!=='admin'){alert('Only Admin can delete a customer.');return;}
+  if(previewMode){alert('Preview mode is read-only.');return;}
+  const customer=data.customers.find(c=>String(c.id)===String(id));
+  if(!customer){renderManagedCustomers();return;}
+  if(!(await window.fozanConfirm('Permanently delete '+(customer.name||'this customer')+' from all devices and cloud? Existing invoices and sales will remain unchanged.')))return;
+  if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED){
+    try{
+      if(!supabaseClient)throw new Error('Cloud client is not available. Please reload and sign in again.');
+      // Write a durable tombstone instead of physically deleting the row.
+      // This prevents another PC with an old local snapshot from re-uploading it.
+      const tombstone={
+        id:'deleted_customers:'+String(id),
+        record_type:'deleted_customers',
+        branch_id:String(customer.branch_id||'1'),
+        payload:{customer_id:String(id),deleted_at:new Date().toISOString(),deleted_by:currentUserKey||'admin'},
+        updated_at:new Date().toISOString()
+      };
+      const {error}=await supabaseClient.from('fozan_shared_records').upsert(tombstone,{onConflict:'id'});
+      if(error)throw error;
+      const verify=await supabaseClient.from('fozan_shared_records').select('id,record_type,payload').eq('id',tombstone.id).maybeSingle();
+      if(verify.error)throw verify.error;
+      if(!verify.data || verify.data.record_type!=='deleted_customers'){
+        throw new Error('Cloud did not confirm the deletion marker. Please check Supabase permissions.');
+      }
+      // Remove the old customer row only after cloud deletion marker is confirmed.
+      const {error:removeError}=await supabaseClient.from('fozan_shared_records').delete().eq('id','customers:'+String(id));
+      if(removeError)throw removeError;
+    }catch(e){
+      console.error('Customer cloud delete error:',e);
+      cloudStatus('Customer delete failed — cloud record was not removed');
+      alert('Customer could not be deleted from Cloud. No local data was removed.\n\n'+(e.message||'Unknown error'));
+      return;
+    }
+  }
+  data.customers=data.customers.filter(c=>String(c.id)!==String(id));
+  localStorage.setItem(KEY,JSON.stringify(data));
+  renderManagedCustomers();
+  refreshSavedInvoiceCustomerOptions();
+  refreshManagementMenuCounts();
+  cloudStatus(CLOUD_ENABLED?'Customer deleted • deletion synced across all PCs':'Customer deleted on this PC',true);
+  showFozanTopNotification('Customer deleted successfully.');
+}
+
+function handleManagedItemUnitChange(){
+  const unit=document.getElementById('manageItemUnit');
+  const custom=document.getElementById('manageItemUnitCustom');
+  if(!unit||!custom)return;
+  const more=unit.value==='__more__';
+  custom.style.display=more?'block':'none';
+  if(more){custom.value='';custom.focus();}
+}
+function saveManagedItem(){
+  const name=(document.getElementById('manageItemName')?.value||'').trim();
+  if(!name){alert('Item Name is required.');document.getElementById('manageItemName')?.focus();return;}
+  const rate=Number(document.getElementById('manageItemRate')?.value||0);
+  if(!Number.isFinite(rate)||rate<0){alert('Please enter a valid Selling Price.');return;}
+  const unitSelect=(document.getElementById('manageItemUnit')?.value||'').trim();
+  const unit=(unitSelect==='__more__'?(document.getElementById('manageItemUnitCustom')?.value||'').trim():unitSelect);
+  if(unitSelect==='__more__'&&!unit){alert('Please enter a custom Unit.');document.getElementById('manageItemUnitCustom')?.focus();return;}
+  const qtyValue=document.getElementById('manageItemQty')?.value;
+  const qty=qtyValue===''?0:Number(qtyValue);
+  if(!Number.isFinite(qty)||qty<0){alert('Please enter a valid QTY.');return;}
+  const existingId=window.editingManagedItemId||'';
+  if(data.items.some(x=>x.status!=='Deleted'&&String(x.id)!==String(existingId)&&String(x.name||'').toLowerCase()===name.toLowerCase())){alert('This item is already saved.');return;}
+  const obj={id:existingId||uid(),name,rate,unit,qty,type:document.querySelector('input[name="managedItemType"]:checked')?.value||'Goods',description:(document.getElementById('manageItemDescription')?.value||'').trim(),tax:document.getElementById('manageItemTax')?.value||'',status:document.getElementById('manageItemStatus')?.value||'Active'};
+  if(existingId){const i=data.items.findIndex(x=>String(x.id)===String(existingId));if(i>=0)data.items[i]={...data.items[i],...obj};}
+  else data.items.push(obj);
+  persist();resetManagedItemForm();renderManagedItems();
+  refreshSavedItemDatalist();refreshCustomerDescriptionSuggestions();
+  refreshSaleSuggestions();refreshManagementMenuCounts();
+  alert('Item saved successfully.');
+  if(window.pendingInvoiceItemInput){
+    const invoiceInput=window.pendingInvoiceItemInput;
+    window.pendingInvoiceItemInput=null;
+    closeItemForm();
+    if(invoiceInput.isConnected){
+      invoiceInput.value=name;
+      applySavedItemToRow(invoiceInput,true);
+      const menu=invoiceInput.closest('.custom-bill-item')?.querySelector('.custom-saved-item-list');
+      if(menu){menu.style.display='none';menu.setAttribute('aria-hidden','true');}
+    }
+  }
+}
+function resetManagedItemForm(){
+  window.editingManagedItemId='';
+  ['manageItemName','manageItemRate','manageItemUnit','manageItemUnitCustom','manageItemDescription','manageItemTax','manageItemStatus'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  const qty=document.getElementById('manageItemQty');if(qty)qty.value='1';
+  const unitCustom=document.getElementById('manageItemUnitCustom');if(unitCustom)unitCustom.style.display='none';
+  document.querySelector('input[name="managedItemType"][value="Goods"]')?.click();
+  const h=document.getElementById('itemFormHeading');if(h)h.textContent='Add Item';
+}
+function editManagedItem(id){
+  const x=data.items.find(v=>String(v.id)===String(id));if(!x)return;
+  window.editingManagedItemId=x.id;
+  document.getElementById('manageItemName').value=x.name||'';
+  document.getElementById('manageItemRate').value=x.rate??0;
+  const unitSelect=document.getElementById('manageItemUnit');
+  const unitCustom=document.getElementById('manageItemUnitCustom');
+  const knownUnits=Array.from(unitSelect.options).map(o=>o.value);
+  if(knownUnits.includes(x.unit||'')){unitSelect.value=x.unit||'';unitCustom.value='';unitCustom.style.display='none';}
+  else{unitSelect.value='__more__';unitCustom.value=x.unit||'';unitCustom.style.display='block';}
+  document.getElementById('manageItemQty').value=x.qty??1;
+  document.getElementById('manageItemDescription').value=x.description||'';
+  document.getElementById('manageItemTax').value=x.tax||'';
+  document.getElementById('manageItemStatus').value=x.status||'Active';
+  document.querySelector('input[name="managedItemType"][value="'+(x.type||'Goods')+'"]')?.click();
+  document.getElementById('itemFormHeading').textContent='Edit Item';
+  document.querySelector('.zoho-item-scroll')?.scrollTo({top:0,behavior:'smooth'});
+}
+function toggleItemMinimize(){
+  const section=document.getElementById('side-items');
+  if(!section)return;
+  section.classList.toggle('item-window-minimized');
+  if(section.classList.contains('item-window-minimized'))section.classList.remove('item-window-maximized');
+}
+function toggleItemMaximize(){
+  const section=document.getElementById('side-items');
+  if(!section)return;
+  section.classList.remove('item-window-minimized');
+  const maximized=section.classList.toggle('item-window-maximized');
+  section.classList.toggle('item-windowed',!maximized);
+  const button=document.getElementById('itemWindowMaximize');
+  if(button){
+    button.textContent=maximized?'❐':'□';
+    button.title=maximized?'Restore':'Maximize';
+    button.setAttribute('aria-label',maximized?'Restore':'Maximize');
+  }
+}
+function resetItemWindow(){
+  const section=document.getElementById('side-items');
+  if(!section)return;
+  section.classList.remove('item-window-minimized','item-window-maximized');
+  section.classList.add('item-windowed');
+  const button=document.getElementById('itemWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+}
+function closeItemForm(){
+  const itemSection=document.getElementById('side-items');
+  if(itemSection)itemSection.classList.remove('item-window-minimized','item-window-maximized','item-windowed');
+  document.querySelectorAll('.side-view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.side-link').forEach(el=>el.classList.remove('active'));
+  document.body.classList.remove('item-form-open');
+
+  // Restore the Items view to its original place after closing the overlay.
+  const home=window._invoiceItemViewHome;
+  if(itemSection && home && home.parent && home.parent.isConnected){
+    if(home.next && home.next.parentNode===home.parent)home.parent.insertBefore(itemSection,home.next);
+    else home.parent.appendChild(itemSection);
+  }
+  window._invoiceItemViewHome=null;
+}
+function renderManagedItems(){
+  const el=document.getElementById('managedItemList');if(!el)return;
+  if(!Array.isArray(data.items))data.items=[];
+  const q=(document.getElementById('manageItemSearch')?.value||'').toLowerCase();
+  const rows=data.items.filter(x=>x.status!=='Deleted'&&[x.name,x.unit,x.type,x.description].some(v=>String(v||'').toLowerCase().includes(q)));
+  const count=document.getElementById('itemNavCount');if(count)count.textContent=String(data.items.filter(x=>x.status!=='Deleted').length);
+  el.innerHTML=rows.length?'<div style="overflow-x:auto"><table class="admin-data-table" style="min-width:1050px"><thead><tr><th>Type</th><th>Item / Service</th><th>Description</th><th>QTY</th><th>Unit</th><th>Selling Price</th><th>Tax</th><th>Status</th><th>Actions</th></tr></thead><tbody>'+
+    rows.map(x=>'<tr><td>'+esc(x.type||'Goods')+'</td><td>'+esc(x.name||'—')+'</td><td style="min-width:240px;max-width:380px;white-space:normal;overflow-wrap:anywhere;line-height:1.45;color:#52616d">'+esc(x.description||'—')+'</td><td>'+esc(x.qty??0)+'</td><td>'+esc(x.unit||'—')+'</td><td><strong style="font-weight:800;color:#17212b">'+money(x.rate||0)+'</strong></td><td>'+esc(x.tax?x.tax+'%':'—')+'</td><td><span style="display:inline-block;padding:4px 9px;border-radius:12px;font-size:11px;font-weight:800;background:'+(x.status==='Inactive'?'#fff0f0':'#e8f7ee')+';color:'+(x.status==='Inactive'?'#c62828':'#087f5b')+'">'+esc(x.status||'Active')+'</span></td><td><button class="invoice-view-btn" data-id="'+esc(x.id)+'" onclick="editManagedItem(this.dataset.id)">Edit</button> <button class="muted" data-id="'+esc(x.id)+'" onclick="toggleManagedItemStatus(this.dataset.id)">'+(x.status==='Inactive'?'Activate':'Deactivate')+'</button> <button class="admin-row-delete" data-id="'+esc(x.id)+'" onclick="deleteManagedItem(this.dataset.id)">Delete</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No items saved yet.</div>';
+}
+function toggleManagedItemStatus(id){
+  const item=data.items.find(x=>String(x.id)===String(id));if(!item)return;
+  item.status=(item.status==='Inactive'?'Active':'Inactive');
+  persist();renderManagedItems();
+}
+async function deleteManagedItem(id){
+  if(!(await window.fozanConfirm('Delete this item / service?')))return;
+  // Keep a cloud tombstone so another PC cannot accidentally restore a stale copy.
+  const item=data.items.find(x=>String(x.id)===String(id));
+  if(item){item.status='Deleted';item.deleted_at=new Date().toISOString();}
+  persist();renderManagedItems();
+}
+function minimizeQuoteRegister(){
+  const section=document.getElementById('side-quotes');
+  if(!section)return;
+  section.classList.toggle('quote-window-minimized');
+}
+function toggleQuoteRegisterMaximize(){
+  const section=document.getElementById('side-quotes');
+  const button=document.getElementById('quoteWindowMaximize');
+  if(!section)return;
+  section.classList.remove('quote-window-minimized');
+  const maximized=section.classList.toggle('quote-window-maximized');
+  if(button){
+    button.textContent=maximized?'❐':'□';
+    button.title=maximized?'Restore':'Maximize';
+    button.setAttribute('aria-label',maximized?'Restore':'Maximize');
+  }
+}
+function closeQuoteRegister(){
+  const section=document.getElementById('side-quotes');
+  if(section)section.classList.remove('quote-window-minimized','quote-window-maximized');
+  const button=document.getElementById('quoteWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+  closeManagementSection();
+}
+function resetQuoteRegisterWindow(){
+  const section=document.getElementById('side-quotes');
+  if(section)section.classList.remove('quote-window-minimized','quote-window-maximized');
+  const button=document.getElementById('quoteWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+}
+
+function minimizeInvoiceRegister(){
+  const section=document.getElementById('side-invoices');
+  if(!section)return;
+  section.classList.toggle('invoice-window-minimized');
+}
+function toggleInvoiceRegisterMaximize(){
+  const section=document.getElementById('side-invoices');
+  const button=document.getElementById('invoiceWindowMaximize');
+  if(!section)return;
+  section.classList.remove('invoice-window-minimized');
+  const maximized=section.classList.toggle('invoice-window-maximized');
+  if(button){
+    button.textContent=maximized?'❐':'□';
+    button.title=maximized?'Restore':'Maximize';
+    button.setAttribute('aria-label',maximized?'Restore':'Maximize');
+  }
+}
+function closeInvoiceRegister(){
+  const section=document.getElementById('side-invoices');
+  if(section)section.classList.remove('invoice-window-minimized','invoice-window-maximized');
+  const button=document.getElementById('invoiceWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+  backFromInvoiceRegister();
+}
+function backFromInvoiceRegister(){
+  const invoiceSection=document.getElementById('side-invoices');
+  if(invoiceSection)invoiceSection.classList.remove('invoice-window-minimized','invoice-window-maximized');
+  const invoiceMaxButton=document.getElementById('invoiceWindowMaximize');
+  if(invoiceMaxButton){invoiceMaxButton.textContent='□';invoiceMaxButton.title='Maximize';invoiceMaxButton.setAttribute('aria-label','Maximize');}
+  document.body.classList.remove('invoices-register-fullscreen');
+  document.querySelectorAll('.side-view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.side-link').forEach(el=>el.classList.remove('active'));
+  document.body.classList.remove('customer-form-open','item-form-open');
+  const main=document.querySelector('.main-left');
+  if(main) main.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function payrollMonthValue(){
+  const el=document.getElementById('payrollMonth');
+  return el&&el.value?el.value:monthKey(nowLocal().date);
+}
+function payrollDaysInMonth(month){
+  const [y,m]=String(month).split('-').map(Number);
+  return new Date(y,m,0).getDate();
+}
+function payrollMoney(value){return money(Math.round((Number(value)||0)*100)/100);}
+function previewStaffSalary(){
+  const salary=Math.max(0,Number(document.getElementById('staffSalary')?.value||0));
+  const leave=Math.max(0,Number(document.getElementById('staffLeaveDays')?.value||0));
+  const baseAdvance=Math.max(0,Number(document.getElementById('staffAdvance')?.value||0));
+  const editId=document.getElementById('staffEditId')?.value||'';
+  const editingStaff=editId?data.staff.find(x=>String(x.id)===String(editId)):null;
+  const linkedAdvance=editingStaff?linkedStaffExpenseTotals(editingStaff,payrollMonthValue()).advance:0;
+  const advance=baseAdvance+linkedAdvance;
+  const paid=Math.max(0,Number(document.getElementById('staffPaid')?.value||0));
+  const days=payrollDaysInMonth(payrollMonthValue());
+  const deduction=Math.min(salary,(salary/days)*leave);
+  const net=Math.max(0,salary-deduction);
+  const due=Math.max(0,net-advance-paid);
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=payrollMoney(value);};
+  set('staffPreviewDeduction',deduction);set('staffPreviewNet',net);
+  set('staffPreviewAdvance',advance);set('staffPreviewPaid',paid);set('staffPreviewDue',due);
+}
+async function addStaffAdvanceEntry(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  if(previewMode)return alert('Preview mode is read-only.');
+  const editId=document.getElementById('staffEditId')?.value||'';
+  const staff=data.staff.find(x=>String(x.id)===String(editId));
+  if(!staff)return alert('Please save the staff record first, then add an advance so the receiver can be recorded correctly.');
+  const amount=Number(await window.fozanPrompt('Enter advance salary amount (Rs.):',''));
+  if(!Number.isFinite(amount)||amount<=0)return;
+  const receiver=await window.fozanPrompt('Advance kis staff member ne liya? (Receiver full name):',staff.name||'');
+  if(receiver===null)return;
+  const receiverName=receiver.trim();
+  if(!receiverName)return alert('Please enter the name of the person who received the advance.');
+  const now=nowLocal();
+  const month=payrollMonthValue();
+  const date=month===now.date.slice(0,7)?now.date:(month+'-01');
+  data.expenses.push({
+    id:uid(),branch_id:String(staff.branch_id||'1'),amount,
+    desc:'Staff Advance — '+(staff.name||'Staff'),
+    taken_by:receiverName,date,time:now.time,
+    staff_id:String(staff.id),staff_pay_type:'advance'
+  });
+  persist();
+  previewStaffSalary();
+  renderStaffPayroll();
+  renderDashboard();
+  renderSales();
+  alert('Advance saved with receiver name: '+receiverName);
+}
+async function addStaffLeaveEntry(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  if(previewMode)return alert('Preview mode is read-only.');
+  const days=Number(await window.fozanPrompt('Enter leave days to add (e.g. 1 or 0.5):',''));
+  if(!Number.isFinite(days)||days<=0)return;
+  const month=payrollMonthValue(),max=payrollDaysInMonth(month);
+  const editId=document.getElementById('staffEditId')?.value||'';
+  const nameEl=document.getElementById('staffName');
+  const branchEl=document.getElementById('staffBranch');
+  let staff=editId?data.staff.find(x=>String(x.id)===String(editId)):null;
+  if(!staff){
+    const typedName=(nameEl?.value||'').trim().toLocaleLowerCase();
+    const branch=String(branchEl?.value||'1');
+    let matches=typedName?data.staff.filter(x=>(x.name||'').trim().toLocaleLowerCase()===typedName&&String(x.branch_id||'1')===branch):[];
+    if(matches.length===1)staff=matches[0];
+    else if(matches.length>1)return alert('Is naam ke aik se zyada staff records hain. Monthly Salary Sheet se sahi staff ka Edit button khol kar Leave Entry add karein.');
+    else if(!typedName&&data.staff.length){
+      const branchStaff=data.staff.filter(x=>String(x.branch_id||'1')===branch);
+      const defaultStaff=branchStaff.length===1?branchStaff[0]:null;
+      const choices=branchStaff.map(x=>x.name).join(', ');
+      const pickedName=await window.fozanPrompt('Staff ka poora naam likhein jinki leave add karni hai.\nAvailable: '+choices,defaultStaff?.name||'');
+      if(pickedName===null)return;
+      const cleanName=pickedName.trim().toLocaleLowerCase();
+      const matchesByName=branchStaff.filter(x=>(x.name||'').trim().toLocaleLowerCase()===cleanName);
+      if(matchesByName.length===1)staff=matchesByName[0];
+      else if(matchesByName.length>1)return alert('Is naam ke multiple staff records hain. Monthly Salary Sheet se sahi staff ka Edit button kholein.');
+      else return alert('Is branch mein is naam ka staff record nahi mila.');
+    }
+  }
+  const el=document.getElementById('staffLeaveDays');
+  if(!staff){
+    if(nameEl?.value.trim())return alert('Is naam aur branch ka staff record nahi mila. Pehle Monthly Salary Sheet mein mojood staff ka Edit kholein. Naya duplicate staff create nahi kiya gaya.');
+    return alert('Pehle existing staff select karein ya Monthly Salary Sheet mein us staff ka Edit kholein.');
+  }
+  const current=Math.max(0,Number(staff.leave_by_month?.[month]||0));
+  const total=Math.round((current+days)*100)/100;
+  if(total>max)return alert('Leave days cannot exceed '+max+' days for this month.');
+  staff.leave_by_month=staff.leave_by_month||{};
+  staff.leave_by_month[month]=total;
+  persist();
+  editStaff(staff.id);
+  renderStaffPayroll();
+  previewStaffSalary();
+  alert(days+' leave day(s) added for '+staff.name+'. Monthly total: '+total+' day(s).');
+}
+async function addStaffCustomField(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  const label=await window.fozanPrompt('New column name (e.g. CNIC, Mobile, Joining Date, Bonus, Remarks):','');
+  if(label===null)return;
+  const clean=label.trim();
+  if(!clean)return alert('Please enter a column name.');
+  const key=clean.replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,40)||('Field_'+Date.now());
+  const container=document.getElementById('staffCustomFields');
+  if(!container)return;
+  if([...container.querySelectorAll('[data-custom-key]')].some(el=>el.dataset.customKey.toLowerCase()===key.toLowerCase()))return alert('This column already exists in the form.');
+  const wrap=document.createElement('label');
+  wrap.innerHTML=`${esc(clean)}<input class="staff-custom-value" data-custom-key="${esc(key)}" placeholder="${esc(clean)}">`;
+  container.appendChild(wrap);
+}
+function resetStaffForm(){
+  const saveBtn=document.getElementById('staffSaveUpdateBtn');if(saveBtn)saveBtn.textContent='＋ Save Staff';
+  ['staffEditId','staffName','staffDesignation','staffSalary'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  const leave=document.getElementById('staffLeaveDays');if(leave)leave.value='0';
+  const paid=document.getElementById('staffPaid');if(paid)paid.value='0';
+  const advance=document.getElementById('staffAdvance');if(advance)advance.value='0';
+  const branch=document.getElementById('staffBranch');if(branch)branch.value='1';
+  const custom=document.getElementById('staffCustomFields');if(custom)custom.innerHTML='';
+  previewStaffSalary();
+}
+const FOZAN_STAFF_IDB_NAME='fozan_staff_backup_v1';
+const FOZAN_STAFF_IDB_STORE='staff_records';
+function openFozanStaffDB(){
+  return new Promise((resolve,reject)=>{
+    if(!window.indexedDB)return reject(new Error('IndexedDB is not supported in this browser.'));
+    const req=indexedDB.open(FOZAN_STAFF_IDB_NAME,1);
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(FOZAN_STAFF_IDB_STORE))db.createObjectStore(FOZAN_STAFF_IDB_STORE,{keyPath:'id'});};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Could not open staff backup storage.'));
+  });
+}
+async function saveStaffBackupIndexedDB(){
+  const db=await openFozanStaffDB();
+  try{await new Promise((resolve,reject)=>{const tx=db.transaction(FOZAN_STAFF_IDB_STORE,'readwrite'),store=tx.objectStore(FOZAN_STAFF_IDB_STORE);(data.staff||[]).forEach(row=>store.put(JSON.parse(JSON.stringify(row))));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Staff backup write failed.'));tx.onabort=()=>reject(tx.error||new Error('Staff backup write aborted.'));});}
+  finally{db.close();}
+}
+async function deleteStaffBackupIndexedDB(id){
+  try{const db=await openFozanStaffDB();await new Promise((resolve,reject)=>{const tx=db.transaction(FOZAN_STAFF_IDB_STORE,'readwrite');tx.objectStore(FOZAN_STAFF_IDB_STORE).delete(String(id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}catch(error){console.warn('Could not remove staff from IndexedDB backup:',error);}
+  try{const key='fozan_staff_backup_compact_v2';const rows=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify((Array.isArray(rows)?rows:[]).filter(x=>String(x.id)!==String(id))));}catch(error){console.warn('Could not remove staff from compact backup:',error);}
+}
+async function restoreStaffBackupIndexedDB(){
+  let restored=[];
+  try{
+    const db=await openFozanStaffDB();
+    restored=await new Promise((resolve,reject)=>{const tx=db.transaction(FOZAN_STAFF_IDB_STORE,'readonly'),req=tx.objectStore(FOZAN_STAFF_IDB_STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});db.close();
+  }catch(error){console.warn('IndexedDB staff restore skipped:',error);}
+  try{
+    const compact=JSON.parse(localStorage.getItem('fozan_staff_backup_compact_v2')||'[]');
+    if(Array.isArray(compact))restored=[...restored,...compact];
+  }catch(error){console.warn('Compact staff restore skipped:',error);}
+  if(restored.length){
+    const byId=new Map((data.staff||[]).map(x=>[String(x.id),x]));
+    restored.forEach(x=>{if(x&&x.id)byId.set(String(x.id),x);});
+    data.staff=[...byId.values()];
+    try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){console.warn('Could not update main cache from staff backup:',e);}
+    renderStaffPayroll();populateExpenseStaffOptions();
+  }
+  return restored.length;
+}
+
+function saveStaff(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  if(previewMode)return alert('Preview mode is read-only.');
+  if(!data || typeof data!=='object')return alert('Software data is not ready. Please refresh and try again.');
+  if(!Array.isArray(data.staff))data.staff=[];
+  const name=document.getElementById('staffName').value.trim();
+  const designation=document.getElementById('staffDesignation').value.trim();
+  const branch_id=document.getElementById('staffBranch').value;
+  const monthly_salary=Number(document.getElementById('staffSalary').value);
+  const leaveDays=Number(document.getElementById('staffLeaveDays').value||0);
+  const paid=Number(document.getElementById('staffPaid').value||0);
+  const advance=Number(document.getElementById('staffAdvance').value||0);
+  const month=payrollMonthValue();
+  if(!name)return alert('Please enter staff name.');
+  if(!Number.isFinite(monthly_salary)||monthly_salary<0)return alert('Enter a valid monthly salary.');
+  if(!Number.isFinite(leaveDays)||leaveDays<0||leaveDays>payrollDaysInMonth(month))return alert('Leave days must be within the days of selected month.');
+  if(!Number.isFinite(paid)||paid<0||!Number.isFinite(advance)||advance<0)return alert('Enter valid paid and advance salary amounts.');
+  const custom_fields={};
+  document.querySelectorAll('#staffCustomFields .staff-custom-value').forEach(el=>{const k=el.dataset.customKey;if(k)custom_fields[k]=el.value.trim();});
+  const id=document.getElementById('staffEditId').value;
+  const record={name,designation,branch_id,monthly_salary};
+  if(id){
+    const staff=data.staff.find(x=>String(x.id)===String(id));
+    if(!staff)return alert('Staff record not found.');
+    Object.assign(staff,record);
+    staff.leave_by_month=staff.leave_by_month||{};
+    staff.paid_by_month=staff.paid_by_month||{};
+    staff.advance_by_month=staff.advance_by_month||{};
+    staff.custom_fields={...(staff.custom_fields||{}),...custom_fields};
+    staff.custom_fields._salary_by_month={...(staff.custom_fields._salary_by_month||{}),[month]:monthly_salary};
+    staff.leave_by_month[month]=leaveDays;
+    staff.paid_by_month[month]=paid;
+    staff.advance_by_month[month]=advance;
+  }else{
+    // Prevent accidental duplicate staff rows: reuse the existing record with
+    // the same normalized name and branch, preserving all month-wise history.
+    const normalizedName=name.trim().replace(/\s+/g,' ').toLocaleLowerCase();
+    const matches=data.staff.filter(x=>(x.name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()===normalizedName&&String(x.branch_id||'1')===String(branch_id));
+    if(matches.length>1)return alert('Is naam aur branch ke multiple staff records mojood hain. Duplicate banane ke bajaye sahi existing staff ka Edit button use karein.');
+    if(matches.length===1){
+      const existing=matches[0];
+      // A leave-only form submission must not blank the existing salary or
+      // overwrite previously recorded month totals with untouched zero fields.
+      existing.name=name;
+      if(designation)existing.designation=designation;
+      if(monthly_salary>0)existing.monthly_salary=monthly_salary;
+      existing.branch_id=branch_id;
+      existing.leave_by_month=existing.leave_by_month||{};
+      existing.paid_by_month=existing.paid_by_month||{};
+      existing.advance_by_month=existing.advance_by_month||{};
+      existing.custom_fields={...(existing.custom_fields||{}),...custom_fields};
+      existing.custom_fields._salary_by_month={...(existing.custom_fields._salary_by_month||{}),[month]:monthly_salary};
+      if(leaveDays>0||!Object.prototype.hasOwnProperty.call(existing.leave_by_month,month))existing.leave_by_month[month]=leaveDays;
+      if(paid>0||!Object.prototype.hasOwnProperty.call(existing.paid_by_month,month))existing.paid_by_month[month]=paid;
+      if(advance>0||!Object.prototype.hasOwnProperty.call(existing.advance_by_month,month))existing.advance_by_month[month]=advance;
+    }else{
+      data.staff.push({id:uid(),...record,leave_by_month:{[month]:leaveDays},paid_by_month:{[month]:paid},advance_by_month:{[month]:advance},custom_fields:{...custom_fields,_salary_by_month:{[month]:monthly_salary}}});
+    }
+  }
+  try{
+    persist();
+  }catch(saveError){
+    console.error('Staff local/cloud save error:',saveError);
+    saveStaffBackupIndexedDB().catch(error=>console.warn('Staff backup save failed:',error));
+    renderStaffPayroll();
+    populateExpenseStaffOptions();
+    alert('Employee record was added to the current session, but the main save failed. Please check browser storage / cloud connection before closing this window.');
+    return;
+  }
+  saveStaffBackupIndexedDB().catch(error=>console.warn("Staff backup save failed:",error));
+  resetStaffForm();
+  /* Keep the saved employee visible in the name field and refresh the expense staff list. */
+  const savedName=document.getElementById('staffName');if(savedName)savedName.value=name;
+  populateExpenseStaffOptions();
+  renderStaffPayroll();
+}
+function editStaff(id){
+  const saveBtn=document.getElementById('staffSaveUpdateBtn');if(saveBtn)saveBtn.textContent='✓ Update Staff';
+  if(currentUserRole!=='admin')return;
+  const x=data.staff.find(v=>String(v.id)===String(id));if(!x)return;
+  const month=payrollMonthValue();
+  // Open the staff editor modal first; previously Edit only populated hidden fields,
+  // so users could not reach the form to add leave or save changes.
+  showSavedEmployeesWindow();
