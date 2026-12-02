@@ -1,0 +1,1000 @@
+  justify-content:center!important;
+  border:1px solid #fecaca!important;
+  border-radius:5px!important;
+  background:#fff1f2!important;
+  color:#dc2626!important;
+  font-size:18px!important;
+  font-weight:700!important;
+  line-height:1!important;
+  cursor:pointer!important;
+}
+/* The Add Item window must always sit above the invoice and its overlays. */
+#side-items.item-fullscreen-view.item-windowed.active,
+#side-items.item-fullscreen-view.item-window-maximized.active,
+#side-items.item-fullscreen-view.active{
+  position:fixed!important;
+  z-index:2147483000!important;
+}
+
+
+/* Definitive line-item delete placement: right edge of the invoice row. */
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+  position:relative!important;
+  overflow:visible!important;
+  padding-right:38px!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item > .custom-remove-item{
+  position:absolute!important;
+  left:auto!important;
+  right:7px!important;
+  top:50%!important;
+  bottom:auto!important;
+  transform:translateY(-50%)!important;
+  float:none!important;
+  margin:0!important;
+  z-index:50!important;
+  width:25px!important;
+  min-width:25px!important;
+  height:25px!important;
+  padding:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  border:1px solid #fecaca!important;
+  border-radius:5px!important;
+  background:#fff1f2!important;
+  color:#dc2626!important;
+  font-size:18px!important;
+  font-weight:700!important;
+  line-height:1!important;
+  cursor:pointer!important;
+}
+/* Customer dropdown opens on click and remains anchored to its input. */
+#billGeneratorPanel .invoice-customer-autocomplete{position:relative!important}
+#billGeneratorPanel #savedInvoiceCustomerList{
+  position:absolute!important;
+  top:calc(100% + 2px)!important;
+  left:0!important;
+  right:0!important;
+  z-index:100000!important;
+  max-height:320px!important;
+  overflow-y:auto!important;
+  background:#fff!important;
+  border:1px solid #cbd5e1!important;
+  border-radius:0 0 8px 8px!important;
+  box-shadow:0 8px 18px rgba(0,0,0,.14)!important;
+}
+
+</style>
+<style>
+
+/* Full-screen Zoho-style invoice workspace */
+.invoice-fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.invoice-fields-grid>div{min-width:0}
+.invoice-fields-grid label{display:block;font-size:11px;font-weight:700;color:#52616d;margin:8px 0 2px}
+.invoice-fields-grid input,.invoice-fields-grid select{width:100%;margin:3px 0 7px;padding:9px;font-size:13px}
+#customSubject,#customBillNotes{width:100%;margin:3px 0 8px;padding:9px}
+#customInvoiceNo{font-weight:800;background:#f4f5f7;color:#b6530b}
+.invoice-bottom-fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.invoice-workspace-active{overflow:hidden;background:#f5f6f8}
+body.invoice-workspace-active>header{display:none!important}
+body.invoice-workspace-active>.container{display:block!important;max-width:none!important;margin:0!important;padding:0!important}
+body.invoice-workspace-active .main-left,
+body.invoice-workspace-active .fozan-sidebar,
+body.invoice-workspace-active .right-sidebar-stack>.side-view:not(#side-invoices){display:none!important}
+body.invoice-workspace-active .main-layout{display:block!important}
+body.invoice-workspace-active #side-invoices{display:block!important}
+body.invoice-workspace-active #billGeneratorPanel{
+ display:block!important;position:fixed!important;inset:0!important;z-index:10040!important;
+ width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:auto!important;
+ background:#f5f6f8!important;box-shadow:none!important
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator{
+ max-width:1500px;margin:0 auto!important;padding:22px 28px!important;background:transparent!important
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-title{
+ position:sticky;top:0;z-index:3;background:#fff!important;border:0!important;border-bottom:3px solid #f58220!important;
+ border-radius:0!important;padding:15px 18px!important;margin:0 -28px 18px!important;box-shadow:0 3px 14px #00000010
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content{
+ display:block!important;max-width:1120px;margin:0 auto;padding:22px 26px;background:#fff;
+ border:1px solid #e2e5e9;border-radius:12px;box-shadow:0 5px 20px #1720330d
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content>label{display:block;font-size:13px;font-weight:700;color:#303b49;margin:12px 0 4px}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content input,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content select,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content textarea{padding:11px 12px;border-radius:6px;border:1px solid #d5d9df;font-size:14px}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-builder{display:block!important;border:0;background:transparent;padding:0;margin-top:0}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-note,
+body.invoice-workspace-active #billGeneratorPanel .bill-custom-toggle{display:none!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-panel-toggle{font-size:0!important;width:auto!important;height:auto!important;padding:9px 14px!important;background:#202b3d!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-panel-toggle:after{content:"✕ Close";font-size:13px}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-title p{font-size:12px}
+body.invoice-workspace-active #billGeneratorPanel .custom-generate-btn{width:auto;min-width:230px;padding:13px 24px}
+#billModal{z-index:10060!important}
+#billModal .box{width:min(1000px,96vw)!important;max-height:94vh!important;overflow:auto!important}
+#billModal .bill-modal-close-top{display:none!important}
+.bill-modal-actions .primary{background:#e96e12!important}
+@media(max-width:700px){
+ .invoice-fields-grid,.invoice-bottom-fields{grid-template-columns:1fr}
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator{padding:10px!important}
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator-title{margin:0 -10px 10px!important}
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator-content{padding:14px}
+}
+@media print{
+ body *{visibility:hidden!important}
+ #billModal,#billModal *{visibility:visible!important}
+ #billModal{display:block!important;position:absolute!important;inset:0!important;background:#fff!important;padding:0!important}
+ #billModal .box{width:100%!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;border:0!important}
+ #billModal .bill-modal-actions,#billModal .bill-modal-close-top{display:none!important}
+ #billModal .bill-paper{padding:8mm!important}
+ @page{size:A4;margin:8mm}
+}
+
+</style>
+<style>
+
+.custom-live-totals{margin:14px 0;padding:14px 16px;border:1px solid #e4e7eb;border-radius:9px;background:#fafbfc;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.custom-live-totals>div{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:5px 0}
+.custom-live-totals .grand,.custom-live-totals .balance{border-top:1px solid #dfe3e8;padding-top:10px;font-size:15px}
+.custom-live-totals .grand strong{color:#b6530b}.custom-live-totals .balance strong{color:#198754}
+#customCustomerName{width:100%;margin:3px 0 0;padding:11px 12px;border-radius:6px;border:1px solid #d5d9df;font-size:14px}
+.invoice-customer-autocomplete{position:relative;width:100%;margin:0 0 8px}
+.invoice-customer-suggestions{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:10080;max-height:260px;overflow-y:auto;background:#fff;border:1px solid #d5d9df;border-radius:0 0 7px 7px;box-shadow:0 7px 18px #17203320}
+.invoice-customer-suggestions[hidden]{display:none!important}
+.invoice-customer-suggestion{display:block;width:100%;padding:10px 12px;border:0;border-bottom:1px solid #edf0f3;border-radius:0;background:#fff;color:#202b3d;text-align:left;font-size:13px;cursor:pointer}
+.invoice-customer-suggestion:last-child{border-bottom:0}
+.invoice-customer-suggestion:hover,.invoice-customer-suggestion:focus,.invoice-customer-suggestion.keyboard-active{background:#eef6ff;outline:0}.invoice-customer-suggestion[aria-selected="true"]{background:#e5f1ff;color:#123b5d}
+.invoice-customer-empty{padding:10px 12px;color:#7b8791;font-size:12px}
+@media(max-width:700px){.custom-live-totals{grid-template-columns:1fr}}
+
+</style>
+<style>
+
+.customer-contact-fields{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:4px}
+.customer-contact-fields .address-field{grid-column:1/-1}
+.customer-contact-fields textarea{width:100%;box-sizing:border-box}
+.invoice-register-tools{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 14px}
+.invoice-register-tools input,.invoice-register-tools select{padding:10px;border:1px solid #d8dde4;border-radius:7px;min-width:220px}
+.invoice-register-table{width:100%;border-collapse:collapse;font-size:12px}
+.invoice-register-table th,.invoice-register-table td{padding:10px 8px;border-bottom:1px solid #e8ebef;text-align:left;white-space:nowrap}
+.invoice-register-table th{background:#fff5ed;color:#7a3b0c}
+.invoice-view-btn{border:1px solid #df741d;background:#fff7f0;color:#9b4a08;border-radius:6px;padding:6px 11px;cursor:pointer}
+@media(max-width:700px){.customer-contact-fields{grid-template-columns:1fr}.customer-contact-fields .address-field{grid-column:auto}.invoice-register-tools input,.invoice-register-tools select{width:100%;min-width:0}}
+
+</style>
+<style>\n.customer-admin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.customer-admin-form input{min-width:0;padding:10px;border:1px solid #d8dde4;border-radius:7px}
+.customer-admin-form button{grid-column:1/-1;justify-self:start}
+.admin-data-table{width:100%;border-collapse:collapse;font-size:13px}
+.admin-data-table th,.admin-data-table td{padding:10px 8px;border-bottom:1px solid #e8ebef;text-align:left}
+.admin-data-table th{background:#fff5ed;color:#7a3b0c}
+.admin-row-delete{border:1px solid #d8dde4;background:#fff;color:#a33;border-radius:5px;padding:4px 9px;cursor:pointer}
+@media(max-width:650px){.customer-admin-form{grid-template-columns:1fr}}
+\n</style><style>
+
+/* Corrected Management Menu layout: one centered panel; Back button stays in its header tab */
+.side-view.active{
+  display:grid!important;
+  position:fixed!important;
+  inset:0!important;
+  z-index:10040!important;
+  place-items:center!important;
+  padding:22px!important;
+  margin:0!important;
+  background:rgba(13,23,38,.62)!important;
+  overflow:auto!important;
+  box-sizing:border-box!important;
+}
+.side-view.active > .management-back-btn{display:none!important}
+.side-view.active > :not(.management-back-btn){
+  width:min(1120px,calc(100vw - 44px))!important;
+  max-width:1120px!important;
+  max-height:88vh!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:auto!important;
+  margin:0!important;
+  justify-self:center!important;
+  align-self:center!important;
+  box-shadow:0 20px 65px #0004!important;
+  border-radius:16px!important;
+}
+.side-view .management-header-with-back{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  flex-wrap:wrap!important;
+  gap:10px!important;
+}
+.side-view .management-header-with-back .management-back-btn{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  flex:0 0 auto!important;
+  width:auto!important;
+  max-width:max-content!important;
+  min-height:34px!important;
+  margin:0 0 0 auto!important;
+  padding:8px 13px!important;
+  position:relative!important;
+  inset:auto!important;
+  top:auto!important;
+  right:auto!important;
+  z-index:25!important;
+  white-space:nowrap!important;
+  border-radius:9px!important;
+  background:#202b3d!important;
+  color:#fff!important;
+  font-size:12px!important;
+  font-weight:800!important;
+  border:1px solid #f58220!important;
+  box-shadow:none!important;
+}
+.side-view .management-header-with-back .management-back-btn:hover{
+  background:#f58220!important;color:#fff!important;
+}
+@media(max-width:650px){
+  .side-view.active{padding:12px!important}
+  .side-view.active > :not(.management-back-btn){
+    width:calc(100vw - 24px)!important;
+    max-height:calc(100vh - 24px)!important;
+  }
+  .side-view .management-header-with-back{gap:8px!important}
+  .side-view .management-header-with-back .management-back-btn{
+    padding:7px 9px!important;font-size:11px!important
+  }
+}
+
+</style>
+<style>
+
+/* Unified centered workspace for EVERY Management Menu tab */
+.side-view.active{
+  display:flex!important;
+  position:fixed!important;
+  inset:0!important;
+  z-index:10040!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:24px!important;
+  margin:0!important;
+  background:rgba(13,23,38,.64)!important;
+  backdrop-filter:blur(3px);
+  overflow:hidden!important;
+  transform:none!important;
+}
+.side-view.active > :first-child,
+#side-expenses.side-view.active > :first-child{
+  box-sizing:border-box!important;
+  width:min(1160px, calc(100vw - 48px))!important;
+  max-width:1160px!important;
+  height:min(820px, calc(100vh - 48px))!important;
+  max-height:calc(100vh - 48px)!important;
+  min-height:0!important;
+  margin:0 auto!important;
+  overflow:auto!important;
+  border-radius:16px!important;
+  box-shadow:0 20px 65px #0005!important;
+  align-self:center!important;
+}
+#side-expenses.side-view.active{
+  left:0!important;top:0!important;right:0!important;bottom:0!important;
+  transform:none!important;width:100%!important;max-width:none!important;
+  height:100%!important;max-height:none!important;
+  border:0!important;border-radius:0!important;padding:24px!important;
+  box-shadow:none!important;overflow:hidden!important;
+  background:rgba(13,23,38,.64)!important;
+}
+#side-expenses .payroll-panel{
+  height:min(820px, calc(100vh - 48px))!important;
+  max-height:calc(100vh - 48px)!important;
+  overflow:auto!important;
+  padding:16px!important;
+}
+@media(max-width:700px){
+  .side-view.active{padding:10px!important}
+  .side-view.active > :first-child,
+  #side-expenses.side-view.active > :first-child{
+    width:calc(100vw - 20px)!important;
+    height:calc(100vh - 20px)!important;
+    max-height:calc(100vh - 20px)!important;
+    border-radius:12px!important;
+  }
+  #side-expenses.side-view.active{padding:10px!important}
+  #side-expenses .payroll-panel{height:calc(100vh - 20px)!important;max-height:calc(100vh - 20px)!important;padding:12px!important}
+}
+
+</style>
+
+
+<style id="fozan-payroll-compact-print-fix">
+/* Compact only the Monthly Salary Sheet area; preserve all payroll controls and data. */
+#side-expenses.side-view.active{width:min(1450px,calc(100vw - 24px))!important;max-width:1450px!important;max-height:96vh!important;padding:10px!important}
+#side-expenses .payroll-panel{padding:12px!important}
+#side-expenses #staffSalarySection .payroll-section-title{margin:10px 0 6px!important;padding-bottom:5px!important;gap:7px!important}
+#side-expenses #staffSalarySection .payroll-section-title h3{font-size:15px!important}
+#side-expenses #staffSalarySection .payroll-table-wrap{max-height:220px!important;overflow:auto!important;border:1px solid #e8ebef;border-radius:7px}
+#side-expenses #staffSalarySection .payroll-table{margin-top:0!important;font-size:11px!important;min-width:1080px!important}
+#side-expenses #staffSalarySection .payroll-table th,
+#side-expenses #staffSalarySection .payroll-table td{padding:6px 7px!important;line-height:1.25!important}
+#side-expenses #staffSalarySection .payroll-table small{font-size:10px!important}
+#side-expenses #staffSalarySection .payroll-actions button{padding:4px 7px!important;font-size:10px!important}
+@media(max-height:850px){
+ #side-expenses.side-view.active{max-height:98vh!important;padding:7px!important}
+ #side-expenses .payroll-panel{padding:9px!important}
+ #side-expenses #staffSalarySection .payroll-summary{margin:7px 0!important;gap:6px!important}
+ #side-expenses #staffSalarySection .payroll-summary>div{padding:7px!important}
+ #side-expenses #staffSalarySection .payroll-summary strong{font-size:14px!important;margin-top:2px!important}
+ #side-expenses #staffSalarySection .payroll-note{margin:5px 0!important;font-size:10px!important}
+ #side-expenses #staffSalarySection .payroll-table-wrap{max-height:190px!important}
+}
+@media print{
+ @page{size:A4 portrait;margin:8mm}
+ body.payroll-print-mode{display:block!important;background:#fff!important;overflow:visible!important}
+ body.payroll-print-mode> *:not(#payrollPrintArea){display:none!important;visibility:hidden!important}
+ body.payroll-print-mode #payrollPrintArea,
+ body.payroll-print-mode #payrollPrintArea *{visibility:visible!important}
+ body.payroll-print-mode>#payrollPrintArea{display:block!important;position:static!important;inset:auto!important;width:190mm!important;max-width:190mm!important;margin:0 auto!important;padding:0!important;background:#fff!important;color:#111!important}
+ body.payroll-print-mode>#payrollPrintArea table{width:100%!important;border-collapse:collapse!important}
+ body.payroll-print-mode>#payrollPrintArea th{background:#202b3d!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body.payroll-print-mode>#payrollPrintArea th,
+ body.payroll-print-mode>#payrollPrintArea td{border:1px solid #bfc5cc!important;padding:6px!important;text-align:left!important}
+ body.payroll-print-mode>#payrollPrintArea tr{break-inside:avoid;page-break-inside:avoid}
+}
+</style>
+
+
+<link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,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">
+<link rel="shortcut icon" type="image/png" href="data:image/png;base64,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">
+
+<style>
+/* Expense / Payment window controls — matched to the Daily Sale modal */
+#expenseModal{z-index:10000;align-items:center;justify-content:center;padding:15px;background:rgba(20,27,38,.48)}
+#expenseModal .expense-modal-box{width:min(500px,100%);max-height:92vh;overflow:hidden;padding:0;border:1px solid #cbd4df;border-radius:15px;background:#fff;box-shadow:0 18px 55px #0003;transition:width .2s,height .2s}
+#expenseModal .expense-modal-titlebar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:linear-gradient(110deg,#202b3d,#34445d);border-bottom:4px solid #f58220;color:#fff}
+#expenseModal .expense-modal-titlebar h2{margin:0;color:#fff;font-size:16px;font-weight:800}
+#expenseModal .expense-window-controls{display:flex;gap:6px;flex:0 0 auto}
+#expenseModal .expense-window-btn{width:30px;height:28px;padding:0;border:1px solid #64748b;border-radius:7px;background:#46546a;color:#fff;font-size:19px;line-height:1;font-weight:700}
+#expenseModal .expense-window-btn:hover{filter:brightness(1.18);transform:none}
+#expenseModal .expense-window-close{background:#dc3545;border-color:#f16b78;font-size:22px}
+#expenseModal .expense-modal-content{padding:17px 16px 16px;max-height:calc(92vh - 52px);overflow-y:auto}
+#expenseModal.sale-minimized{align-items:flex-end}
+#expenseModal.sale-minimized .expense-modal-box{width:min(500px,100%);max-height:54px}
+#expenseModal.sale-minimized .expense-modal-content{display:none}
+#expenseModal.sale-maximized{padding:8px}
+#expenseModal.sale-maximized .expense-modal-box{width:100%;height:100%;max-height:100%;border-radius:12px}
+#expenseModal.sale-maximized .expense-modal-content{max-height:calc(100vh - 65px)}
+@media(max-width:560px){#expenseModal .expense-modal-content{padding:14px}}
+</style>
+<style>
+
+/* Monthly Credit & Balance window controls (minimize / maximize / close) */
+#side-credit .credit-window-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important}
+#side-credit .credit-window-controls{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+#side-credit .credit-window-btn{width:36px;height:34px;min-width:36px;padding:0;border-radius:8px;background:#40516a;color:#fff;border:1px solid #64748b;font-size:20px;font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:none}
+#side-credit .credit-window-btn:hover{filter:brightness(1.18);transform:translateY(-1px)}
+#side-credit .credit-window-btn.close{background:#e6384d;border-color:#ff6575;font-size:23px}
+#side-credit.credit-window-minimized>aside.monthly-dues-panel{height:auto!important;max-height:none!important;overflow:hidden!important}
+#side-credit.credit-window-minimized .monthly-dues-content{display:none!important}
+#side-credit.credit-window-maximized{padding:0!important;inset:0!important;overflow:auto!important}
+#side-credit.credit-window-maximized>aside.monthly-dues-panel{width:100vw!important;max-width:100vw!important;height:100vh!important;max-height:100vh!important;min-height:100vh!important;margin:0!important;border-radius:0!important;overflow:auto!important;align-self:stretch!important}
+#side-credit.credit-window-maximized .monthly-dues-content{max-height:calc(100vh - 85px)!important;overflow-y:auto!important}
+@media(max-width:560px){
+ #side-credit .credit-window-controls{gap:5px}
+ #side-credit .credit-window-btn{width:32px;height:32px;min-width:32px}
+ #side-credit .monthly-dues-head h2{font-size:13px!important}
+}
+</style><style>
+/* Invoice register window controls — matching Monthly Credit & Balance */
+#side-invoices .invoice-window-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important}
+#side-invoices .invoice-window-controls{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+#side-invoices .invoice-window-btn{width:36px;height:34px;min-width:36px;padding:0;border-radius:8px;background:#40516a;color:#fff;border:1px solid #64748b;font-size:20px;font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:none}
+#side-invoices .invoice-window-btn:hover{filter:brightness(1.18);transform:translateY(-1px)}
+#side-invoices .invoice-window-btn.close{background:#e6384d;border-color:#ff6575;font-size:23px}
+#side-invoices.invoice-window-minimized .monthly-dues-content,
+#side-invoices.invoice-window-minimized #billGeneratorPanel{display:none!important}
+#side-invoices.invoice-window-minimized .invoice-register-panel{min-height:0!important;height:auto!important;max-height:none!important;padding:14px!important}
+#side-invoices.invoice-window-maximized{position:fixed!important;inset:0!important;z-index:10060!important;display:block!important;width:100vw!important;height:100vh!important;overflow:auto!important;background:#eef1f5!important;padding:12px!important;margin:0!important}
+#side-invoices.invoice-window-maximized>.invoice-register-panel{width:100%!important;min-height:calc(100vh - 24px)!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:14px!important;overflow:visible!important}
+#side-invoices.invoice-window-maximized #billGeneratorPanel{display:none!important}
+@media(max-width:560px){#side-invoices .invoice-window-controls{gap:5px}#side-invoices .invoice-window-btn{width:32px;height:32px;min-width:32px}}
+</style>
+<style>
+/* Saved Quotes window controls — same appearance and behavior as Saved Invoices */
+#side-quotes .quote-window-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;flex-wrap:nowrap!important}
+#side-quotes .quote-window-controls{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+#side-quotes .quote-window-btn{width:36px;height:34px;min-width:36px;padding:0;border-radius:8px;background:#40516a;color:#fff;border:1px solid #64748b;font-size:20px;font-weight:700;line-height:1;display:grid;place-items:center;box-shadow:none}
+#side-quotes .quote-window-btn:hover{filter:brightness(1.18);transform:translateY(-1px)}
+#side-quotes .quote-window-btn.close{background:#e6384d;border-color:#ff6575;font-size:23px}
+#side-quotes.quote-window-minimized .monthly-dues-content{display:none!important}
+#side-quotes.quote-window-minimized .invoice-register-panel{min-height:0!important;height:auto!important;max-height:none!important;padding:14px!important}
+#side-quotes.quote-window-maximized{position:fixed!important;inset:0!important;z-index:10060!important;display:block!important;width:100vw!important;height:100vh!important;overflow:auto!important;background:#eef1f5!important;padding:12px!important;margin:0!important}
+#side-quotes.quote-window-maximized>.invoice-register-panel{width:100%!important;min-height:calc(100vh - 24px)!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:14px!important;overflow:visible!important}
+@media(max-width:560px){#side-quotes .quote-window-controls{gap:5px}#side-quotes .quote-window-btn{width:32px;height:32px;min-width:32px}}
+</style>
+
+<style>
+/* Add Customer window controls: match the New Daily Sale title bar */
+.zoho-customer-topbar{
+  height:66px!important;flex:0 0 66px!important;
+  padding:0 22px!important;
+  color:#fff!important;
+  background:linear-gradient(110deg,#202b3d,#34445d)!important;
+  border-bottom:4px solid #f58220!important;
+}
+.zoho-customer-topbar h2{color:#fff!important;font-size:20px!important;font-weight:800!important}
+.zoho-customer-topbar-actions{display:flex;align-items:center;gap:7px;min-width:0}
+.zoho-customer-topbar-actions>.zoho-save-btn,.zoho-customer-topbar-actions>.zoho-cancel-btn{margin-left:0!important}
+.zoho-customer-window-controls{display:flex;align-items:center;gap:6px;margin-left:5px}
+.zoho-customer-window-btn{
+  width:38px;height:36px;min-width:38px;padding:0!important;
+  border:1px solid #64748b!important;border-radius:8px!important;
+  background:#46546a!important;color:#fff!important;
+  font-size:23px!important;line-height:1!important;font-weight:800!important;
+  display:grid;place-items:center;box-shadow:none!important
+}
+.zoho-customer-window-btn:hover{filter:brightness(1.18);transform:none!important}
+.zoho-customer-window-btn.close{background:#dc3545!important;border-color:#f16b78!important;font-size:25px!important}
+.customer-fullscreen-view.customer-windowed.active{
+  position:fixed!important;inset:0!important;z-index:10050!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  padding:12px!important;background:rgba(15,23,42,.58)!important;overflow:auto!important
+}
+.customer-fullscreen-view.customer-windowed.active>.zoho-customer-page{
+  width:min(1120px,calc(100vw - 44px))!important;height:88vh!important;
+  max-height:88vh!important;margin:auto!important;border-radius:14px!important;
+  overflow:hidden!important;box-shadow:0 20px 65px #0004!important
+}
+.customer-fullscreen-view.customer-window-maximized.active{
+  position:fixed!important;inset:0!important;z-index:10060!important;
+  display:block!important;padding:0!important;background:#fff!important;overflow:hidden!important
+}
+.customer-fullscreen-view.customer-window-maximized.active>.zoho-customer-page{
+  width:100vw!important;height:100vh!important;max-height:none!important;
+  margin:0!important;border-radius:0!important;box-shadow:none!important
+}
+.customer-fullscreen-view.customer-window-minimized.active{
+  position:fixed!important;inset:0!important;z-index:10060!important;
+  display:block!important;padding:0!important;background:transparent!important;
+  overflow:visible!important;pointer-events:none!important
+}
+.customer-fullscreen-view.customer-window-minimized.active>.zoho-customer-page{
+  position:fixed!important;right:16px!important;bottom:16px!important;
+  width:min(520px,calc(100vw - 32px))!important;height:66px!important;
+  max-height:66px!important;margin:0!important;border-radius:12px!important;
+  overflow:hidden!important;box-shadow:0 10px 35px #0005!important;pointer-events:auto!important
+}
+.customer-fullscreen-view.customer-window-minimized .zoho-customer-scroll{display:none!important}
+@media(max-width:650px){
+  .zoho-customer-topbar{padding:0 10px!important;gap:7px}
+  .zoho-customer-topbar h2{font-size:15px!important}
+  .zoho-customer-topbar-actions{gap:4px}
+  .zoho-customer-topbar-actions>.zoho-save-btn,.zoho-customer-topbar-actions>.zoho-cancel-btn{padding:7px 8px!important;font-size:11px!important}
+  .zoho-customer-window-controls{gap:4px;margin-left:1px}
+  .zoho-customer-window-btn{width:30px;height:30px;min-width:30px;font-size:18px!important}
+}
+</style>
+
+<style>
+/* Add Item window controls: match the New Daily Sale title bar */
+.zoho-item-topbar{
+  height:66px!important;flex:0 0 66px!important;padding:0 22px!important;
+  color:#fff!important;background:linear-gradient(110deg,#202b3d,#34445d)!important;
+  border-bottom:4px solid #f58220!important
+}
+.zoho-item-topbar h2{color:#fff!important;font-size:20px!important;font-weight:800!important}
+.zoho-item-window-controls{display:flex;align-items:center;gap:6px;margin-left:5px}
+.zoho-item-window-btn{
+  width:38px;height:36px;min-width:38px;padding:0!important;
+  border:1px solid #64748b!important;border-radius:8px!important;
+  background:#46546a!important;color:#fff!important;font-size:23px!important;
+  line-height:1!important;font-weight:800!important;display:grid;place-items:center;
+  box-shadow:none!important
+}
+.zoho-item-window-btn:hover{filter:brightness(1.18);transform:none!important}
+.zoho-item-window-btn.close{background:#dc3545!important;border-color:#f16b78!important;font-size:25px!important}
+.zoho-item-save-row{display:flex;justify-content:flex-end;max-width:740px;margin:0 0 8px}
+.item-fullscreen-view.item-windowed.active{
+  position:fixed!important;inset:0!important;z-index:10050!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  padding:12px!important;background:rgba(15,23,42,.58)!important;overflow:auto!important
+}
+.item-fullscreen-view.item-windowed.active>.zoho-item-page{
+  width:min(1120px,calc(100vw - 44px))!important;height:88vh!important;
+  max-height:88vh!important;margin:auto!important;border-radius:14px!important;
+  overflow:hidden!important;box-shadow:0 20px 65px #0004!important
+}
+.item-fullscreen-view.item-window-maximized.active{
+  position:fixed!important;inset:0!important;z-index:10060!important;
+  display:block!important;padding:0!important;background:#fff!important;overflow:hidden!important
+}
+.item-fullscreen-view.item-window-maximized.active>.zoho-item-page{
+  width:100vw!important;height:100vh!important;max-height:none!important;
+  margin:0!important;border-radius:0!important;box-shadow:none!important
+}
+.item-fullscreen-view.item-window-minimized.active{
+  position:fixed!important;inset:0!important;z-index:10060!important;
+  display:block!important;padding:0!important;background:transparent!important;
+  overflow:visible!important;pointer-events:none!important
+}
+.item-fullscreen-view.item-window-minimized.active>.zoho-item-page{
+  position:fixed!important;right:16px!important;bottom:16px!important;
+  width:min(520px,calc(100vw - 32px))!important;height:66px!important;
+  max-height:66px!important;margin:0!important;border-radius:12px!important;
+  overflow:hidden!important;box-shadow:0 10px 35px #0005!important;pointer-events:auto!important
+}
+.item-fullscreen-view.item-window-minimized .zoho-item-scroll{display:none!important}
+@media(max-width:650px){
+ .zoho-item-topbar{padding:0 10px!important;gap:7px}
+ .zoho-item-topbar h2{font-size:15px!important}
+ .zoho-item-window-controls{gap:4px;margin-left:1px}
+ .zoho-item-window-btn{width:30px;height:30px;min-width:30px;font-size:18px!important}
+}
+</style>
+
+<style>
+/* Overall Credit & Balance: New Daily Sale-style window title bar and controls */
+#side-overdue .outstanding-panel{padding:0!important;overflow:hidden!important;border-radius:15px!important}
+#side-overdue .outstanding-window-head{
+  min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:0 22px;color:#fff;background:linear-gradient(110deg,#202b3d,#34445d);
+  border-bottom:4px solid #f58220
+}
+#side-overdue .outstanding-title-copy{display:flex;align-items:center;gap:12px;min-width:0}
+#side-overdue .outstanding-title-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:9px;background:#ffffff18;color:#ffad63;font-size:21px;flex:0 0 auto}
+#side-overdue .outstanding-window-head h2{margin:0;color:#fff;font-size:20px;font-weight:800}
+#side-overdue .outstanding-window-head p{margin:3px 0 0;color:#c4cfdd;font-size:11px}
+#side-overdue .outstanding-window-controls{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+#side-overdue .outstanding-window-btn{
+  width:40px;height:38px;min-width:40px;padding:0;border:1px solid #64748b;border-radius:9px;
+  background:#46546a;color:#fff;font-size:24px;line-height:1;font-weight:800;display:grid;place-items:center;box-shadow:none
+}
+#side-overdue .outstanding-window-btn:hover{filter:brightness(1.18);transform:none}
+#side-overdue .outstanding-window-btn.close{background:#dc3545;border-color:#f16b78;font-size:26px}
+#side-overdue .outstanding-panel>.outstanding-summary,
+#side-overdue .outstanding-panel>.outstanding-toolbar,
+#side-overdue .outstanding-panel>#overallOutstandingList{margin-left:17px;margin-right:17px}
+#side-overdue .outstanding-panel>.outstanding-summary{margin-top:16px}
+#side-overdue .outstanding-panel>#overallOutstandingList{margin-bottom:17px}
+#side-overdue.outstanding-window-minimized{position:fixed!important;inset:auto 18px 18px auto!important;z-index:10060!important;width:min(560px,calc(100vw - 36px))!important;height:66px!important;overflow:hidden!important;padding:0!important;background:transparent!important}
+#side-overdue.outstanding-window-minimized .outstanding-panel{height:66px!important;min-height:66px!important;overflow:hidden!important}
+#side-overdue.outstanding-window-minimized .outstanding-panel>:not(.outstanding-window-head){display:none!important}
+#side-overdue.outstanding-window-maximized{position:fixed!important;inset:0!important;z-index:10060!important;width:100vw!important;height:100vh!important;overflow:auto!important;padding:12px!important;margin:0!important;background:#eef1f5!important}
+#side-overdue.outstanding-window-maximized .outstanding-panel{width:100%!important;min-height:calc(100vh - 24px)!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;border-radius:14px!important}
+@media(max-width:560px){
+  #side-overdue .outstanding-window-head{padding:0 10px;gap:7px}
+  #side-overdue .outstanding-window-head h2{font-size:15px}
+  #side-overdue .outstanding-window-head p{font-size:10px}
+  #side-overdue .outstanding-window-controls{gap:4px}
+  #side-overdue .outstanding-window-btn{width:32px;height:32px;min-width:32px;font-size:19px}
+  #side-overdue .outstanding-window-btn.close{font-size:22px}
+}
+</style>
+
+<style>
+/* Expenses & Staff Salary: New Daily Sale-style window title bar and controls */
+#side-expenses .payroll-panel{padding:0!important;overflow:hidden!important;border-radius:15px!important}
+#side-expenses .expenses-window-head{
+  min-height:66px;display:flex!important;align-items:center;justify-content:space-between;gap:12px;
+  padding:0 22px!important;margin:0 0 14px!important;color:#fff;
+  background:linear-gradient(110deg,#202b3d,#34445d);border-bottom:4px solid #f58220;border-radius:0!important
+}
+#side-expenses .expenses-title-copy{display:flex;align-items:center;gap:12px;min-width:0}
+#side-expenses .expenses-window-head .report-icon{flex:0 0 38px;width:38px;height:38px;margin:0}
+#side-expenses .expenses-window-head h2{margin:0;color:#fff!important;font-size:20px;font-weight:800}
+#side-expenses .expenses-window-head p{margin:3px 0 0;color:#c4cfdd;font-size:11px}
+#side-expenses .expenses-window-controls{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+#side-expenses .expenses-window-btn{
+  width:40px;height:38px;min-width:40px;padding:0!important;border:1px solid #64748b!important;
+  border-radius:9px!important;background:#46546a!important;color:#fff!important;
+  font-size:24px!important;line-height:1;font-weight:800;display:grid;place-items:center;box-shadow:none!important
+}
+#side-expenses .expenses-window-btn:hover{filter:brightness(1.18);transform:none!important}
+#side-expenses .expenses-window-btn.close{background:#dc3545!important;border-color:#f16b78!important;font-size:26px!important}
+#side-expenses .expense-workspace-tabs,#side-expenses #staffSalarySection,#side-expenses #generalExpenseSection{margin-left:11px;margin-right:11px}
+#side-expenses .expense-workspace-tabs{margin-top:0}
+#side-expenses.expenses-window-minimized{
+  position:fixed!important;inset:auto 18px 18px auto!important;z-index:10060!important;
+  display:block!important;width:min(560px,calc(100vw - 36px))!important;height:66px!important;
+  max-height:66px!important;overflow:hidden!important;padding:0!important;transform:none!important;background:transparent!important
+}
+#side-expenses.expenses-window-minimized .payroll-panel{height:66px!important;min-height:66px!important;overflow:hidden!important}
+#side-expenses.expenses-window-minimized .payroll-panel>:not(.expenses-window-head){display:none!important}
+#side-expenses.expenses-window-maximized{
+  position:fixed!important;inset:0!important;z-index:10060!important;display:block!important;
+  width:100vw!important;height:100vh!important;max-height:none!important;overflow:auto!important;
+  padding:12px!important;margin:0!important;transform:none!important;background:#eef1f5!important
+}
+#side-expenses.expenses-window-maximized .payroll-panel{
+  width:100%!important;max-width:none!important;min-height:calc(100vh - 24px)!important;
+  height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;border-radius:14px!important
+}
+@media(max-width:560px){
+  #side-expenses .expenses-window-head{padding:0 10px!important;gap:7px}
+  #side-expenses .expenses-window-head h2{font-size:15px}
+  #side-expenses .expenses-window-head p{font-size:10px}
+  #side-expenses .expenses-window-controls{gap:4px}
+  #side-expenses .expenses-window-btn{width:32px;height:32px;min-width:32px;font-size:19px!important}
+  #side-expenses .expenses-window-btn.close{font-size:22px!important}
+}
+</style>
+
+<style>
+/* Saved invoice register: show each saved item together with its description. */
+.invoice-register-table .invoice-register-item-details{min-width:230px;max-width:390px;white-space:normal;vertical-align:top;line-height:1.4;overflow-wrap:anywhere}
+.invoice-register-table .invoice-register-item-details b{display:block;color:#202b3d}
+.invoice-register-table .invoice-register-item-details .bill-item-description{display:block;white-space:normal;margin-top:3px;color:#687785;font-size:11px;line-height:1.4}
+</style>
+
+<style>
+/* Zoho-inspired invoice line-item table: presentation only; existing fields and calculations remain intact. */
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header,
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-item{
+  display:grid!important;
+  grid-template-columns:minmax(260px,2.5fr) minmax(90px,.72fr) minmax(105px,.82fr) minmax(115px,.9fr);
+  column-gap:0!important;
+  width:100%;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header{
+  margin-top:26px;
+  min-height:40px;
+  align-items:center;
+  background:#eff7fd;
+  border:1px solid #91c4f7;
+  border-bottom:0;
+  color:#20252b;
+  font-size:11px;
+  font-weight:700;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header span{
+  padding:12px 10px;
+  border-right:1px solid #91c4f7;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header span:last-child{border-right:0;text-align:right}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems{margin:0!important;max-width:none!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-item{
+  position:relative;
+  grid-template-rows:minmax(42px,auto) minmax(42px,auto);
+  align-items:stretch;
+  padding:0!important;
+  margin:0!important;
+  border:1px solid #91c4f7!important;
+  border-top:0!important;
+  border-radius:0!important;
+  background:#fff!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-item>.custom-item-desc{
+  grid-column:1;grid-row:1;
+  width:100%;min-width:0;height:100%;margin:0!important;
+  padding:12px 11px!important;border:0!important;border-right:1px solid #91c4f7!important;
+  border-radius:0!important;background:#fff!important;font-size:13px!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-item>.custom-item-description{
+  grid-column:1;grid-row:2;
+  width:100%;min-width:0;min-height:42px;height:100%;margin:0!important;
+  padding:8px 11px!important;border:0!important;border-top:1px solid #d9e9f7!important;
+  border-right:1px solid #91c4f7!important;border-radius:0!important;
+  resize:vertical;font-size:12px!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-item-fields{display:contents!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-item-fields>div:first-child{
+  grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;justify-content:flex-start;
+  min-width:0;padding:9px 8px;border-right:1px solid #91c4f7;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-item-fields>div:nth-child(2){
+  grid-column:3;grid-row:1 / span 2;display:flex;flex-direction:column;justify-content:flex-start;
+  min-width:0;padding:9px 8px;border-right:1px solid #91c4f7;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-item-fields label{
+  color:#52616d!important;font-size:10px!important;font-weight:700!important;margin:0 0 5px!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-item-qty,
+body.invoice-workspace-active #billGeneratorPanel .custom-item-rate{
+  width:100%;min-width:0;height:37px;margin:0!important;padding:8px 9px!important;
+  border:1px solid #d5dce5!important;border-radius:5px!important;background:#fff!important;
+  font-size:13px!important;text-align:left;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-item:after{display:none!important;content:none!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-line-amount{
+  grid-column:4;grid-row:1 / span 2;display:flex;align-items:flex-start;justify-content:flex-end;
+  min-width:0;margin:0!important;padding:17px 12px!important;color:#20252b!important;
+  font-size:12px!important;white-space:nowrap;text-align:right;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-remove-item{
+  position:absolute;left:8px;bottom:5px;z-index:2;width:22px;height:22px;
+  padding:0!important;border-radius:4px!important;background:#fff0f0!important;
+  color:#d92d20!important;font-size:15px!important;line-height:1;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-add-item{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  width:auto!important;min-width:190px;margin:14px 0 20px!important;padding:10px 15px!important;
+  border:1px solid #d7e0e8!important;border-radius:20px!important;background:#fff!important;
+  color:#0875c9!important;font-size:12px!important;font-weight:600!important;box-shadow:none!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals{
+  width:min(480px,100%);max-width:480px!important;margin:18px 0 20px auto!important;
+  padding:12px 0!important;border:0!important;border-top:1px solid #d9dee5!important;
+  border-radius:0!important;background:#fff!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div{
+  display:grid;grid-template-columns:1fr auto;gap:18px;padding:7px 10px;
+  border-bottom:0;font-size:12px;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals strong{font-weight:700;text-align:right;white-space:nowrap}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals .grand{
+  border-top:1px solid #d9dee5;margin-top:5px;padding-top:11px;font-size:14px;font-weight:700;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields{
+  display:grid!important;grid-template-columns:repeat(3,minmax(180px,260px))!important;
+  gap:0 18px!important;max-width:850px!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields label{
+  display:block;margin:8px 0 3px!important;font-size:12px!important;font-weight:600!important;
+}
+@media(max-width:760px){
+  body.invoice-workspace-active #billGeneratorPanel .invoice-items-header,
+  body.invoice-workspace-active #billGeneratorPanel .custom-bill-item{
+    grid-template-columns:minmax(145px,2fr) minmax(65px,.8fr) minmax(75px,.9fr) minmax(55px,.65fr) minmax(85px,1fr);
+  }
+  body.invoice-workspace-active #billGeneratorPanel .invoice-items-header span{padding:9px 5px;font-size:9px}
+  body.invoice-workspace-active #billGeneratorPanel .custom-item-fields>div:first-child,
+  body.invoice-workspace-active #billGeneratorPanel .custom-item-fields>div:nth-child(2){padding:7px 4px}
+  body.invoice-workspace-active #billGeneratorPanel .custom-item-qty,
+  body.invoice-workspace-active #billGeneratorPanel .custom-item-rate{padding:6px 4px!important;font-size:11px!important}
+  body.invoice-workspace-active #billGeneratorPanel .custom-line-amount{padding:14px 5px!important;font-size:10px!important}
+}
+</style>
+
+<style>
+/* Requested invoice-only adjustments: item picker below Item Details; remove Tax column. */
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-item{position:relative!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-saved-item-list{
+  display:none;position:absolute;z-index:10080;left:0;top:42px;width:50.6%;max-height:300px;
+  overflow:auto;background:#fff;border:1px solid #91c4f7;border-top:0;
+  box-shadow:0 8px 18px #17203320;border-radius:0 0 7px 7px;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-saved-item-option{
+  display:block;width:100%;padding:9px 11px;text-align:left;border:0;border-bottom:1px solid #edf1f5;
+  border-radius:0;background:#fff;color:#202b3d;white-space:normal;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-saved-item-option:hover{background:#eff7fd}
+body.invoice-workspace-active #billGeneratorPanel .custom-saved-item-option strong,
+body.invoice-workspace-active #billGeneratorPanel .custom-saved-item-option small{display:block}
+body.invoice-workspace-active #billGeneratorPanel .custom-saved-item-option small{margin-top:3px;color:#667085;font-size:10px}
+</style>
+
+<style id="fozan-invoice-final-control-fixes">
+/* Force the item delete control to the far right; override all legacy layout rules. */
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+  position:relative!important;
+  overflow:visible!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item > .custom-remove-item{
+  position:absolute!important;
+  left:auto!important;
+  right:8px!important;
+  top:8px!important;
+  bottom:auto!important;
+  transform:none!important;
+  float:none!important;
+  margin:0!important;
+  z-index:999!important;
+  width:25px!important;
+  min-width:25px!important;
+  height:25px!important;
+  padding:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  border:1px solid #fecaca!important;
+  border-radius:5px!important;
+  background:#fff1f2!important;
+  color:#dc2626!important;
+  font-size:18px!important;
+  font-weight:700!important;
+  line-height:1!important;
+  cursor:pointer!important;
+}
+/* Customer dropdown and its final Add New Customer action. */
+#billGeneratorPanel .invoice-customer-autocomplete{position:relative!important}
+#billGeneratorPanel #savedInvoiceCustomerList{
+  position:absolute!important;
+  top:calc(100% + 2px)!important;
+  left:0!important;
+  right:0!important;
+  z-index:100000!important;
+  max-height:320px!important;
+  overflow-y:auto!important;
+  background:#fff!important;
+  border:1px solid #cbd5e1!important;
+  border-radius:0 0 8px 8px!important;
+  box-shadow:0 8px 18px rgba(0,0,0,.14)!important;
+}
+#billGeneratorPanel #savedInvoiceCustomerList .invoice-customer-add-new{
+  position:sticky!important;
+  bottom:0!important;
+  z-index:5!important;
+  display:block!important;
+  width:100%!important;
+  background:#fff7ed!important;
+  color:#c45a08!important;
+  border-top:1px solid #fed7aa!important;
+  text-align:left!important;
+  font-weight:800!important;
+}
+#side-customers.active.customer-windowed{
+  position:fixed!important;
+  inset:0!important;
+  z-index:2147483000!important;
+}
+</style>
+
+<style id="fozan-true-fifth-column-delete-fix">
+/* Structural fix: reserve a dedicated fifth column for the remove button. */
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header,
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+  display:grid!important;
+  grid-template-columns:minmax(260px,2.5fr) minmax(90px,.72fr) minmax(105px,.82fr) minmax(115px,.9fr) 34px!important;
+  width:100%!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+  column-gap:0!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header{
+  align-items:stretch!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header::after{
+  content:""!important;
+  display:block!important;
+  grid-column:5!important;
+  grid-row:1!important;
+  border-left:1px solid #91c4f7!important;
+  background:#eff7fd!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header span{
+  min-width:0!important;
+  box-sizing:border-box!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+  position:relative!important;
+  grid-template-rows:minmax(42px,auto) minmax(42px,auto)!important;
+  overflow:visible!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item > .custom-item-desc{
+  grid-column:1!important;
+  grid-row:1!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item > .custom-item-description{
+  grid-column:1!important;
+  grid-row:2!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields{
+  display:contents!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields>div:first-child{
+  grid-column:2!important;
+  grid-row:1 / span 2!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields>div:nth-child(2){
+  grid-column:3!important;
+  grid-row:1 / span 2!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-line-amount{
+  grid-column:4!important;
+  grid-row:1 / span 2!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields > .custom-remove-item,
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item > .custom-remove-item{
+  position:static!important;
+  left:auto!important;
+  right:auto!important;
+  top:auto!important;
+  bottom:auto!important;
+  transform:none!important;
+  float:none!important;
+  grid-column:5!important;
+  grid-row:1 / span 2!important;
+  justify-self:center!important;
+  align-self:center!important;
+  z-index:5!important;
+  width:25px!important;
+  min-width:25px!important;
+  height:25px!important;
+  margin:0!important;
+  padding:0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  box-sizing:border-box!important;
+  border:1px solid #fecaca!important;
+  border-radius:5px!important;
+  background:#fff1f2!important;
+  color:#dc2626!important;
+  font-size:18px!important;
+  font-weight:700!important;
+  line-height:1!important;
+  cursor:pointer!important;
+}
+@media(max-width:760px){
+  body.invoice-workspace-active #billGeneratorPanel .invoice-items-header,
+  body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+    grid-template-columns:minmax(145px,2fr) minmax(65px,.8fr) minmax(75px,.9fr) minmax(85px,1fr) 32px!important;
+  }
+}
+</style>
+
+<style id="fozan-pdf-layout-fixes">
+/* PDF quantity and unit share one right-aligned vertical axis. */
+#billContent .fozan-invoice-table td.fozan-num .fozan-qty-stack{display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start;min-width:100%;white-space:nowrap;line-height:1.35}
+#billContent .fozan-invoice-table td.fozan-num .fozan-qty-value,#billContent .fozan-invoice-table td.fozan-num .fozan-qty-unit{display:block;text-align:right;margin:0;padding:0}
+#billContent .fozan-invoice-table td.fozan-num .fozan-qty-unit{font-size:9px;color:#52616d}
+#billContent .fozan-invoice-layout{box-sizing:border-box;min-height:281mm;display:flex;flex-direction:column}
+#billContent .fozan-invoice-footer{margin-top:auto!important;padding-top:10px;flex-shrink:0}
+@media print{#billContent .fozan-invoice-layout{min-height:281mm;display:flex;flex-direction:column}#billContent .fozan-invoice-footer{margin-top:auto!important}}
+</style>
+
+<style id="fozan-new-payroll-sidebar-css">
+#side-expenses #staffSalarySection{margin:0!important}
+#side-expenses .fpd-new-layout{display:grid;grid-template-columns:235px minmax(0,1fr);gap:14px;align-items:start}
+#side-expenses .fpd-new-sidebar{position:sticky;top:10px;min-height:610px;display:flex;flex-direction:column;overflow:hidden;border-radius:13px;background:linear-gradient(180deg,#101820,#222b35);border:1px solid #303b47;color:#fff;box-shadow:0 7px 22px #11182720}
+#side-expenses .fpd-new-brand{height:100px;display:flex;align-items:center;gap:11px;padding:15px;border-bottom:3px solid #f58220}
+#side-expenses .fpd-new-logo{width:49px;height:49px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(140deg,#ff9a28,#ed6500);font-size:33px;font-weight:1000;font-style:italic;color:white}
+#side-expenses .fpd-new-brand strong{font-size:22px;font-style:italic;display:block;line-height:1}
+#side-expenses .fpd-new-brand small{display:block;color:#d7dce3;margin-top:5px}
+#side-expenses .fpd-new-caption{padding:19px 15px 8px;color:#94a0af;font-size:10px;font-weight:900;letter-spacing:1.2px}
+#side-expenses .fpd-new-nav{padding:0 9px;display:flex;flex-direction:column;gap:3px}
+#side-expenses .fpd-new-link,#side-expenses .fpd-new-sublink{width:100%;display:flex;align-items:center;gap:11px;text-align:left;border:0;border-radius:8px;background:transparent;color:#edf0f4;padding:11px 10px;font-size:13px;font-weight:700;cursor:pointer;min-height:41px}
+#side-expenses .fpd-new-link>span{width:22px;text-align:center;font-size:19px}
+#side-expenses .fpd-new-link i{margin-left:auto;font-style:normal}
+#side-expenses .fpd-new-link:hover,#side-expenses .fpd-new-sublink:hover{background:#ffffff12}
+#side-expenses .fpd-new-link.active{background:linear-gradient(100deg,#ff8d1c,#ed6500);color:#fff}
+#side-expenses .fpd-new-subnav{margin:2px 0 7px 28px;padding-left:9px;border-left:2px solid #536170;display:flex;flex-direction:column;gap:2px}
+#side-expenses .fpd-new-sublink{min-height:32px;padding:7px 8px;font-size:11px;color:#d8dfe8}
+#side-expenses .fpd-new-sublink.active{color:#ff9a38;background:#ffffff10}
+#side-expenses .fpd-new-group.collapsed .fpd-new-subnav{display:none}
+#side-expenses .fpd-new-footer{margin:auto 13px 13px;padding-top:12px;border-top:1px solid #ffffff20;color:#aab5c2;font-size:10px}
+#side-expenses .fpd-new-footer span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#35c477;margin-right:6px}
+#side-expenses .fpd-new-main{min-width:0}
+#side-expenses .fpd-new-topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:15px 17px;margin-bottom:12px;border:1px solid #e1e6ed;border-radius:12px;background:linear-gradient(120deg,#fff,#f5f7fb)}
+#side-expenses .fpd-new-eyebrow{font-size:9px;letter-spacing:1.5px;font-weight:900;color:#f58220}
+#side-expenses .fpd-new-topbar h2{margin:3px 0;color:#18212c;font-size:23px;font-weight:900}
+#side-expenses .fpd-new-topbar p{margin:0;color:#6d7887;font-size:11px}
+#side-expenses .fpd-new-top-actions{display:flex;gap:8px;flex-wrap:wrap}
+#side-expenses .fpd-new-top-actions label{font-size:10px;font-weight:800;color:#4b5665}
+#side-expenses .fpd-new-top-actions input,#side-expenses .fpd-new-top-actions select{display:block;margin-top:4px;min-width:135px;padding:7px;border:1px solid #d8dfe8;border-radius:7px;background:#fff}
+#side-expenses .fpd-new-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+#side-expenses .fpd-new-kpis>div{padding:12px;border:1px solid #e0e5ec;border-radius:10px;background:#fff;min-width:0}
+#side-expenses .fpd-new-kpis small{display:block;color:#697586;font-size:10px;font-weight:700}
+#side-expenses .fpd-new-kpis strong{display:block;margin-top:5px;color:#17212b;font-size:16px;font-weight:900;overflow-wrap:anywhere}
+#side-expenses .fpd-new-section{scroll-margin-top:15px}
+#side-expenses #fpdNewStaffFormTitle,#side-expenses #fpdNewSalarySheet{scroll-margin-top:16px}
+@media(max-width:1050px){#side-expenses .fpd-new-layout{grid-template-columns:195px minmax(0,1fr)}#side-expenses .fpd-new-link{font-size:11px;padding:9px 7px}}
+@media(max-width:760px){#side-expenses .fpd-new-layout{grid-template-columns:1fr}#side-expenses .fpd-new-sidebar{position:relative;top:auto;min-height:0}#side-expenses .fpd-new-nav{display:grid;grid-template-columns:1fr 1fr}#side-expenses .fpd-new-group{grid-column:1/-1}#side-expenses .fpd-new-footer{margin-top:12px}#side-expenses .fpd-new-kpis{grid-template-columns:1fr 1fr}}
+</style>
+
+
+<style id="fozan-payment-receiving-css">
+
+/* V2.8.147: searchable customer selector; names only, no due amounts in results */
+#receivePaymentModal .receive-customer-search-wrap{position:relative;width:100%}
+#receivePaymentModal #receiveCustomerSearch{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;font:inherit;color:#1f2937;outline:none}
+#receivePaymentModal #receiveCustomerSearch:focus{border-color:#f58220;box-shadow:0 0 0 3px #f5822022}
+#receivePaymentModal .receive-customer-search-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 3px);max-height:250px;overflow:auto;background:#fff;border:1px solid #d6dce5;border-radius:8px;box-shadow:0 8px 24px #0f172a22;z-index:10050}
+#receivePaymentModal .receive-customer-search-list.show{display:block}
+#receivePaymentModal .receive-customer-search-option{padding:9px 12px;cursor:pointer;color:#273244;border-bottom:1px solid #f0f2f5;font-size:13px}
+#receivePaymentModal .receive-customer-search-option:hover,#receivePaymentModal .receive-customer-search-option.active{background:#fff2e5;color:#b85d08}
+#receivePaymentModal .receive-customer-search-empty{padding:10px 12px;color:#718096;font-size:12px}
+
+#receivePaymentModal{z-index:10020;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.58)}
+#receivePaymentModal .fozan-receive-box{width:min(720px,100%);max-height:94vh;overflow:auto;padding:0;border:1px solid #e1e6ed;border-top:5px solid #f58220;border-radius:15px;box-shadow:0 18px 55px #10182740}
+#receivePaymentModal .fozan-receive-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:17px 20px;background:linear-gradient(120deg,#fff,#fff7ef);border-bottom:1px solid #e8edf2}
+#receivePaymentModal .fozan-receive-head small{font-size:9px;font-weight:900;letter-spacing:1.5px;color:#f58220}
+#receivePaymentModal .fozan-receive-head h2{margin:4px 0;color:#17212b;font-size:22px}
+#receivePaymentModal .fozan-receive-head p{margin:0;color:#6b7786;font-size:12px}
+#receivePaymentModal .fozan-receive-close{width:34px;height:34px;border:1px solid #f1b7a7;border-radius:8px;background:#fff;color:#d93025;font-size:23px;line-height:1;cursor:pointer}
+#receivePaymentModal .fozan-receive-body{padding:18px 20px}
+#receivePaymentModal .fozan-receive-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
