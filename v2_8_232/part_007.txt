@@ -1,0 +1,1000 @@
+  document.getElementById('staffEditId').value=x.id;
+  document.getElementById('staffName').value=x.name||'';
+  document.getElementById('staffDesignation').value=x.designation||'';
+  document.getElementById('staffBranch').value=String(x.branch_id||'1');
+  document.getElementById('staffSalary').value=Number(x.custom_fields?._salary_by_month?.[month]??x.monthly_salary??0);
+  document.getElementById('staffLeaveDays').value=Number(x.leave_by_month?.[month]||0);
+  document.getElementById('staffPaid').value=Number(x.paid_by_month?.[month]||0);
+  document.getElementById('staffAdvance').value=Number(x.advance_by_month?.[month]||0);
+  const custom=document.getElementById('staffCustomFields');
+  if(custom)custom.innerHTML=Object.entries(x.custom_fields||{}).filter(([k])=>k!=='_salary_by_month').map(([k,v])=>`<label>${esc(k)}<input class="staff-custom-value" data-custom-key="${esc(k)}" value="${esc(v??'')}"></label>`).join('');
+  const title=document.getElementById('fpdNewStaffFormTitle');
+  if(title)title.scrollIntoView({behavior:'smooth',block:'center'});
+  const leave=document.getElementById('staffLeaveDays');
+  if(leave)leave.focus();
+  previewStaffSalary();
+}
+async function removeStaff(id){
+  if(currentUserRole!=='admin')return;
+  if(previewMode)return alert('Preview mode is read-only.');
+  const x=data.staff.find(v=>String(v.id)===String(id));if(!x)return;
+  if(!(await window.fozanConfirm('Remove '+(x.name||'this staff member')+'? This also removes their payroll record from this device/cloud.')))return;
+  data.staff=data.staff.filter(v=>String(v.id)!==String(id));
+  deleteStaffBackupIndexedDB(id);
+  if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED)cloudDeleteRow('fozan_staff',id);
+  persist();renderStaffPayroll();
+}
+
+function fpdNewGo(id,button){
+  document.querySelectorAll('#staffSalarySection .fpd-new-link,#staffSalarySection .fpd-new-sublink').forEach(x=>x.classList.remove('active'));
+  if(button)button.classList.add('active');
+  const group=button?.closest('.fpd-new-group');
+  if(group)group.querySelector('.fpd-new-parent')?.classList.add('active');
+  let target=id;
+  if(id==='fpdNewStaff')target='fpdNewStaffFormTitle';
+  if(id==='fpdNewSalarySheet')target='fpdNewSalarySheet';
+  if(id==='fpdNewPayrollSummary')target='fpdNewPayrollSummary';
+  const el=document.getElementById(target);
+  if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+  if(id==='fpdNewStaff')showSavedEmployeesWindow();
+  else hideSavedEmployeesWindow();
+}
+function fpdNewToggle(button){
+  const group=button?.closest('.fpd-new-group');
+  if(group){group.classList.toggle('collapsed');button.classList.toggle('active');}
+}
+function fpdNewSyncMonth(value){
+  const el=document.getElementById('payrollMonth');
+  if(el){el.value=value;renderStaffPayroll();previewStaffSalary();}
+}
+function fpdNewSyncBranch(value){
+  const el=document.getElementById('payrollBranchFilter');
+  if(el){el.value=value;renderStaffPayroll();}
+}
+function fpdNewUpdateKpis(){
+  const month=document.getElementById('payrollMonth')?.value||'';
+  const gross=document.getElementById('payrollGross')?.textContent||'Rs. 0';
+  const net=document.getElementById('payrollNet')?.textContent||'Rs. 0';
+  const due=document.getElementById('payrollDue')?.textContent||'Rs. 0';
+  const count=document.getElementById('payrollStaffCount')?.textContent||'0';
+  const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  put('fpdNewStaffCount',count);put('fpdNewGross',gross);put('fpdNewNet',net);put('fpdNewDue',due);
+  const topMonth=document.getElementById('fpdNewMonth');if(topMonth&&month)topMonth.value=month;
+  const topBranch=document.getElementById('fpdNewBranch'),branch=document.getElementById('payrollBranchFilter');
+  if(topBranch&&branch)topBranch.value=branch.value;
+}
+
+function showSavedEmployeesWindow(){
+  renderSavedEmployeesSidebar();
+  const modal=document.getElementById('fpdSavedEmployeesModal');
+  if(modal){modal.classList.add('open');modal.setAttribute('aria-hidden','false');}
+}
+function hideSavedEmployeesWindow(){
+  const modal=document.getElementById('fpdSavedEmployeesModal');
+  if(modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');}
+}
+
+function renderSavedEmployeesSidebar(){
+  const list=document.getElementById('fpdSavedEmployeesList');
+  const count=document.getElementById('fpdSavedEmployeeCount');
+  if(!list)return;
+  const staff=Array.isArray(data?.staff)?data.staff:[];
+  if(count)count.textContent=String(staff.length);
+  if(!staff.length){
+    list.innerHTML='<div class="fpd-saved-empty">No employees saved yet.</div>';
+    return;
+  }
+  const month=payrollMonthValue();
+  list.innerHTML=staff.map(x=>{
+    const id=String(x.id||'').replace(/[^a-zA-Z0-9_-]/g,'');
+    const branch=String(x.branch_id||'1')==='2'?'Bahria Enclave':'Head Office';
+    const salary=Number(x.custom_fields?._salary_by_month?.[month]??x.monthly_salary??0);
+    const salaryText='Rs. '+salary.toLocaleString('en-PK',{maximumFractionDigits:2});
+    return '<div class="fpd-saved-employee">'+
+      '<div class="fpd-saved-employee-info">'+
+      '<strong>'+esc(x.name||'Unnamed Employee')+'</strong>'+
+      '<small>'+esc(x.designation||'Staff')+' · '+branch+'</small>'+
+      '<span class="fpd-saved-employee-salary">Monthly Salary: '+salaryText+'</span></div>'+
+      '<div class="fpd-saved-employee-actions">'+
+      '<button type="button" title="Edit employee" onclick="hideSavedEmployeesWindow();editStaff(\''+id+'\')">Edit</button>'+
+      '<button type="button" class="remove" title="Remove employee" onclick="hideSavedEmployeesWindow();removeStaff(\''+id+'\')">×</button>'+
+      '</div></div>';
+  }).join('');
+}
+
+function renderStaffPayroll(){
+  if(currentUserRole!=='admin')return;
+  renderSavedEmployeesSidebar();
+  autoLinkExistingStaffExpenses();
+  const month=payrollMonthValue(),days=payrollDaysInMonth(month);
+  const filter=document.getElementById('payrollBranchFilter')?.value||'all';
+  const rows=data.staff.filter(x=>filter==='all'||String(x.branch_id||'1')===filter);
+  let gross=0,deduction=0,net=0,paid=0,advance=0,due=0,totalLeaveDays=0;
+  const customKeys=[...new Set(rows.flatMap(x=>Object.keys(x.custom_fields||{}).filter(k=>k!=='_salary_by_month')))];
+  const html=rows.map(x=>{
+    const salary=Number(x.custom_fields?._salary_by_month?.[month]??x.monthly_salary??0),leave=Math.max(0,Number(x.leave_by_month?.[month]||0));
+    const cut=Math.min(salary,salary/days*leave),take=Math.max(0,salary-cut);
+    const linked=linkedStaffExpenseTotals(x,month);
+    const advanceRows=data.expenses.filter(e=>String(e.staff_id||'')===String(x.id)&&String(e.date||'').slice(0,7)===month&&(e.staff_pay_type||'advance')==='advance');
+    const advanceDetails=advanceRows.length?`<details style="margin-top:4px;font-size:10px;color:#657386"><summary style="cursor:pointer">${advanceRows.length} advance entr${advanceRows.length===1?'y':'ies'} · View details</summary><div style="margin-top:4px;line-height:1.45">${advanceRows.map(e=>`${esc(e.date||'')} · ${esc(e.taken_by||x.name||'Not specified')}: ${payrollMoney(e.amount)}`).join('<br>')}</div></details>`:'';
+    const addonPayments=(typeof window.fozanSalaryAddonPaymentsFor==='function'?window.fozanSalaryAddonPaymentsFor(x,month):[]);
+    const addonPaid=addonPayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
+    const paidAmt=Math.max(0,Number(x.paid_by_month?.[month]||0)+linked.paid+addonPaid);
+    const advanceAmt=Math.max(0,Number(x.advance_by_month?.[month]||0)+linked.advance);
+    const remaining=Math.max(0,take-paidAmt-advanceAmt);
+    const addonPaidDetails=addonPayments.length?`<details style="margin-top:4px;font-size:10px;color:#657386"><summary style="cursor:pointer">${addonPayments.length} Salary / Payments entr${addonPayments.length===1?'y':'ies'} · View details</summary><div style="margin-top:4px;line-height:1.45">${addonPayments.map(p=>`${esc(p.date||'')} · ${esc(p.mode||'Cash')}: ${payrollMoney(p.amount)}`).join('<br>')}</div></details>`:'';
+    gross+=salary;deduction+=cut;net+=take;paid+=paidAmt;advance+=advanceAmt;due+=remaining;totalLeaveDays+=leave;
+    const safeId=String(x.id).replace(/[^a-zA-Z0-9_-]/g,'');
+    const customCells=customKeys.map(k=>`<td>${esc(x.custom_fields?.[k]??'')}</td>`).join('');
+    return `<tr><td><b>${esc(x.name||'')}</b><br><small>${esc(x.designation||'')}</small></td><td>${esc(branchName(x.branch_id))}</td><td>${payrollMoney(salary)}</td><td>${leave}</td><td class="expense">${payrollMoney(cut)}</td><td><b>${payrollMoney(take)}</b></td><td class="cash">${payrollMoney(advanceAmt)}${advanceDetails?`<small style="display:block;margin-top:4px;color:#657386;font-size:10px;line-height:1.4">${advanceDetails}</small>`:''}</td><td class="cash">${payrollMoney(paidAmt)}${addonPaidDetails?`<small style="display:block;margin-top:4px;color:#657386;font-size:10px;line-height:1.4">${addonPaidDetails}</small>`:''}</td><td class="debit"><b>${payrollMoney(remaining)}</b></td>${customCells}<td><div class="payroll-actions"><button class="muted" type="button" onclick="editStaff('${safeId}')">Edit</button><button class="danger" type="button" onclick="removeStaff('${safeId}')">Remove</button></div></td></tr>`;
+  }).join('');
+  const set=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=val;};
+  set('payrollGross',payrollMoney(gross));set('payrollDeduction',payrollMoney(deduction));
+  set('payrollNet',payrollMoney(net));set('payrollPaid',payrollMoney(paid));
+  set('payrollAdvance',payrollMoney(advance));set('payrollDue',payrollMoney(due));set('payrollStaffCount',String(rows.length));
+  fpdNewUpdateKpis();
+  const target=document.getElementById('staffPayrollTable');
+  const headers=['Staff / Designation','Branch','Monthly Salary','Leave Days','Leave Deduction','Net Salary','Advance','Paid','Pending Salary',...customKeys,'Actions'];
+  if(target)target.innerHTML=rows.length?`<table class="payroll-table"><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${html}</tbody><tfoot><tr class="payroll-total-row"><td><b>GRAND TOTAL (${rows.length} Staff)</b></td><td><b>${filter==='all'?'Both Branches':esc(branchName(filter))}</b></td><td><b>${payrollMoney(gross)}</b></td><td><b>${totalLeaveDays}</b></td><td><b>${payrollMoney(deduction)}</b></td><td><b>${payrollMoney(net)}</b></td><td><b>${payrollMoney(advance)}</b></td><td><b>${payrollMoney(paid)}</b></td><td><b>${payrollMoney(due)}</b></td>${customKeys.map(()=>'<td>—</td>').join('')}<td>—</td></tr></tfoot></table>`:'<div class="empty">No staff found for this branch. Add staff above.</div>';
+}
+function printStaffPayroll(savePdf){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+
+  const month=payrollMonthValue(),days=payrollDaysInMonth(month);
+  const filter=document.getElementById('payrollBranchFilter')?.value||'all';
+  const rows=data.staff.filter(x=>filter==='all'||String(x.branch_id||'1')===filter);
+  const customKeys=[...new Set(rows.flatMap(x=>Object.keys(x.custom_fields||{}).filter(k=>k!=='_salary_by_month')))];
+
+  let gross=0,deduction=0,net=0,advance=0,paid=0,pending=0;
+  const body=rows.map(x=>{
+    const salary=Number(x.custom_fields?._salary_by_month?.[month]??x.monthly_salary??0),leave=Number(x.leave_by_month?.[month]||0);
+    const cut=Math.min(salary,salary/days*Math.max(0,leave)),take=Math.max(0,salary-cut);
+    const linked=linkedStaffExpenseTotals(x,month);
+    const advanceRows=data.expenses.filter(e=>String(e.staff_id||'')===String(x.id)&&String(e.date||'').slice(0,7)===month&&(e.staff_pay_type||'advance')==='advance');
+    const advanceDetails=advanceRows.length?`<details style="margin-top:4px;font-size:10px;color:#657386"><summary style="cursor:pointer">${advanceRows.length} advance entr${advanceRows.length===1?'y':'ies'} · View details</summary><div style="margin-top:4px;line-height:1.45">${advanceRows.map(e=>`${esc(e.date||'')} · ${esc(e.taken_by||x.name||'Not specified')}: ${payrollMoney(e.amount)}`).join('<br>')}</div></details>`:'';
+    const addonPayments=(typeof window.fozanSalaryAddonPaymentsFor==='function'?window.fozanSalaryAddonPaymentsFor(x,month):[]);
+    const addonPay=addonPayments.reduce((sum,p)=>sum+Number(p.amount||0),0);
+    const adv=Number(x.advance_by_month?.[month]||0)+linked.advance;
+    const pay=Number(x.paid_by_month?.[month]||0)+linked.paid+addonPay;
+    const due=Math.max(0,take-adv-pay);
+    gross+=salary;deduction+=cut;net+=take;advance+=adv;paid+=pay;pending+=due;
+    return `<tr>
+      <td><strong>${esc(x.name||'')}</strong><small class="designation">${esc(x.designation||'')}</small></td>
+      <td>${esc(branchName(x.branch_id))}</td>
+      <td>${payrollMoney(salary)}</td><td>${leave}</td>
+      <td>${payrollMoney(cut)}</td><td>${payrollMoney(take)}</td>
+      <td>${payrollMoney(adv)}${advanceDetails?`<small style="display:block;font-size:8px;line-height:1.35">${advanceDetails}</small>`:''}</td><td>${payrollMoney(pay)}</td>
+      <td><strong>${payrollMoney(due)}</strong></td>
+      ${customKeys.map(k=>`<td>${esc(x.custom_fields?.[k]??'')}</td>`).join('')}
+    </tr>`;
+  }).join('');
+
+  const branchLabel=filter==='all'?'Both Branches':(filter==='1'?'PWD Head Office':'Bahria Enclave');
+  const headers=['Staff / Designation','Branch','Monthly Salary','Leave Days','Leave Deduction','Net Salary','Advance','Paid','Pending Salary',...customKeys];
+  const money=v=>'Rs. '+Number(v||0).toLocaleString('en-PK',{maximumFractionDigits:2});
+  const summary=[
+    ['Gross Salary',gross],['Leave Deduction',deduction],['Net Salary',net],
+    ['Advance',advance],['Salary Paid',paid],['Pending Salary',pending]
+  ];
+  const title='Monthly Salary Sheet - '+month+' - '+branchLabel;
+
+  /* Use a clean, independent print document. This prevents the hidden payroll
+     management modal and the application's global print CSS from blanking it. */
+  const printWindow=window.open('','_blank');
+  if(!printWindow){
+    alert('Print window was blocked. Please allow pop-ups for this file and try again.');
+    return;
+  }
+
+  const doc=printWindow.document;
+  doc.open();
+  doc.write(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>
+<style>
+  @page{size:A4 portrait;margin:9mm}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#fff;color:#17212b;font-family:Arial,Tahoma,sans-serif}
+  body{padding:0}
+  .sheet{width:100%;padding:0;max-width:100%}
+  .head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+        border-bottom:3px solid #f58220;padding:0 0 8px;margin-bottom:9px}
+  h1{font-size:16pt;letter-spacing:.1px;margin:0 0 3px;color:#202b3d}
+  .sub{font-size:7.5pt;color:#667085}
+  .meta{text-align:right;font-size:7.5pt;line-height:1.45;white-space:nowrap}
+  .meta strong{font-size:10pt;color:#202b3d}
+  .summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0 0 9px}
+  .summary-card{border:1px solid #d9dee5;border-left:2px solid #f58220;border-radius:4px;padding:5px 7px;min-width:0}
+  .summary-card small{display:block;font-size:7pt;color:#667085;margin-bottom:2px}
+  .summary-card strong{font-size:8pt;white-space:normal;overflow-wrap:anywhere}
+  table{width:100%;max-width:100%;border-collapse:collapse;table-layout:fixed;font-size:5.7pt}
+  th{background:#202b3d;color:#fff;text-align:left;font-weight:700}
+  th,td{border:1px solid #cbd1d8;padding:2.5px 1.5px;vertical-align:middle;overflow-wrap:anywhere;word-break:break-word;white-space:normal;min-width:0}
+  th:nth-child(1),td:nth-child(1){width:17%}
+  th:nth-child(2),td:nth-child(2){width:9%}
+  th:nth-child(3),td:nth-child(3){width:12%}
+  th:nth-child(4),td:nth-child(4){width:8%}
+  th:nth-child(5),td:nth-child(5){width:12%}
+  th:nth-child(6),td:nth-child(6){width:11%}
+  th:nth-child(7),td:nth-child(7){width:9%}
+  th:nth-child(8),td:nth-child(8){width:8%}
+  th:nth-child(9),td:nth-child(9){width:14%}
+  tbody tr:nth-child(even){background:#f5f7fa}
+  .designation{display:block;color:#667085;font-size:5.8pt;margin-top:1px}
+  .signatures{display:flex;justify-content:space-between;gap:10px;margin-top:13px;font-size:7pt}
+  .footer{text-align:center;color:#777;font-size:6.5pt;margin-top:8px;border-top:1px solid #e5e7eb;padding-top:5px}
+  @media screen{
+    html{background:#e5e7eb}
+    body{padding:18px 0;min-height:100vh;background:#e5e7eb}
+    .sheet{width:190mm;max-width:100%;min-height:279mm;margin:0 auto;padding:0;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.22);overflow:hidden}
+  }
+  @media print{html,body{width:100%;min-height:0;-webkit-print-color-adjust:exact;print-color-adjust:exact} .sheet{width:100%;max-width:100%;min-height:0;overflow:visible;break-inside:avoid;page-break-inside:avoid} table{width:100%;max-width:100%;table-layout:fixed} thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}}
+</style><style id="fozan-management-menu-left-layout">
+/* Keep the Management Menu on the LEFT throughout the dashboard. */
+.main-layout,
+.main-layout.dues-collapsed{
+  display:grid!important;
+  grid-template-columns:minmax(275px,310px) minmax(0,1fr)!important;
+  gap:18px!important;
+  align-items:start!important;
+}
+.side-column{
+  grid-column:1!important;grid-row:1!important;
+  display:flex!important;flex-direction:column!important;gap:12px!important;
+  min-width:0!important;width:100%!important;
+  position:sticky!important;top:12px!important;
+  max-height:calc(100vh - 24px)!important;overflow-y:auto!important;
+  align-self:start!important;
+}
+.fozan-sidebar{width:100%!important;min-width:0!important;}
+.main-left{grid-column:2!important;grid-row:1!important;min-width:0!important;width:100%!important;}
+.right-sidebar-stack{width:100%!important;min-width:0!important;}
+/* Selected management workspace opens to the RIGHT of the persistent menu. */
+.side-view.active{
+  display:flex!important;position:fixed!important;
+  left:340px!important;right:18px!important;top:18px!important;bottom:18px!important;
+  width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;
+  z-index:10040!important;align-items:center!important;justify-content:center!important;
+  padding:14px!important;margin:0!important;overflow:hidden!important;
+  background:rgba(13,23,38,.58)!important;backdrop-filter:blur(2px);
+  transform:none!important;box-sizing:border-box!important;
+}
+.side-view.active > :first-child,
+#side-expenses.side-view.active > :first-child{
+  box-sizing:border-box!important;width:100%!important;max-width:1450px!important;
+  height:100%!important;max-height:100%!important;min-height:0!important;
+  margin:0 auto!important;overflow:auto!important;border-radius:14px!important;
+  box-shadow:0 16px 48px #0004!important;align-self:stretch!important;
+}
+#side-expenses.side-view.active{
+  left:340px!important;right:18px!important;top:18px!important;bottom:18px!important;
+  width:auto!important;height:auto!important;max-width:none!important;max-height:none!important;
+  padding:14px!important;border:0!important;border-radius:0!important;
+  overflow:hidden!important;background:rgba(13,23,38,.58)!important;
+}
+#side-expenses .payroll-panel{
+  width:100%!important;height:100%!important;max-height:100%!important;
+  overflow:auto!important;margin:0!important;
+}
+/* Invoice generation retains its dedicated full-screen workspace. */
+@media(max-width:1000px){
+ .main-layout,.main-layout.dues-collapsed{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+ .side-column{grid-column:1!important;grid-row:1!important;position:relative!important;top:auto!important;max-height:none!important;overflow:visible!important}
+ .main-left{grid-column:1!important;grid-row:2!important}
+ .side-menu{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .side-view.active{left:10px!important;right:10px!important;top:10px!important;bottom:10px!important;padding:10px!important}
+ #side-expenses.side-view.active{left:10px!important;right:10px!important;top:10px!important;bottom:10px!important;padding:10px!important}
+}
+@media(max-width:560px){.side-menu{grid-template-columns:1fr 1fr!important}}
+</style>
+</head><body>
+<div class="sheet">
+  <div class="head">
+    <div><h1>FOZAN PRINTING PRESS</h1><div class="sub">Staff Salary &amp; Attendance Register</div></div>
+    <div class="meta"><strong>Monthly Payroll Sheet</strong><br>${esc(month)}<br>${esc(branchLabel)}</div>
+  </div>
+  <div class="summary">${summary.map(([k,v])=>`<div class="summary-card"><small>${esc(k)}</small><strong>${money(v)}</strong></div>`).join('')}</div>
+  <table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead>
+  <tbody>${body||`<tr><td colspan="${headers.length}" style="text-align:center;padding:18px">No staff records for this selection.</td></tr>`}</tbody></table>
+  <div class="signatures"><span>Prepared by: __________________________</span><span>Authorized Signature: __________________________</span></div>
+  <div class="footer">FOZAN PRINTING PRESS &bull; Confidential Staff Payroll</div>
+</div>
+
+
+
+<style id="fozan-remove-button-inline-guard">
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item > button.custom-remove-item{
+  left:auto!important;right:8px!important;top:8px!important;bottom:auto!important;
+  transform:none!important;z-index:9999!important;
+}
+</style>
+
+<style id="fozan-premium-invoice-theme">
+/* Fozan Printing Press — premium orange / charcoal / white invoice workspace */
+body.invoice-workspace-active,
+body.invoice-workspace-active #billGeneratorPanel{background:#f3f5f8!important;color:#202733!important}
+body.invoice-workspace-active #billGeneratorPanel{overflow:auto!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator{max-width:1600px!important;padding:0 28px 34px!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-title{
+  min-height:66px!important;margin:0 -28px 22px!important;padding:12px 28px!important;
+  display:flex!important;align-items:center!important;gap:16px!important;
+  background:linear-gradient(105deg,#171b22 0%,#252c36 72%,#303947 100%)!important;
+  border:0!important;border-bottom:4px solid #f58220!important;
+  box-shadow:0 7px 22px #11182724!important
+}
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-heading{display:flex!important;align-items:center!important;gap:12px!important;min-width:0}
+body.invoice-workspace-active #billGeneratorPanel .bill-icon{
+  width:40px!important;height:40px!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  border-radius:11px!important;background:linear-gradient(145deg,#ff9b3d,#e96d0c)!important;
+  color:#fff!important;font-size:21px!important;box-shadow:0 5px 13px #f5822040!important
+}
+body.invoice-workspace-active #billGeneratorPanel #customInvoiceHeading{margin:0!important;color:#fff!important;font-size:20px!important;font-weight:800!important;letter-spacing:.1px!important}
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-actions{display:flex!important;align-items:center!important;gap:9px!important;margin-left:auto!important}
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-actions button{
+  min-height:39px!important;padding:9px 16px!important;border-radius:9px!important;font-size:13px!important;font-weight:800!important;
+  transition:transform .16s ease,filter .16s ease,box-shadow .16s ease!important
+}
+body.invoice-workspace-active #billGeneratorPanel .zoho-draft-btn{background:#fff!important;color:#a64b0a!important;border:1px solid #f4b77f!important}
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-save-btn{background:linear-gradient(110deg,#e96d0c,#fa8b25)!important;color:#fff!important;border:1px solid #ffad65!important;box-shadow:0 4px 12px #f5822035!important}
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-actions button:hover{transform:translateY(-1px)!important;filter:brightness(1.04)!important;box-shadow:0 6px 15px #0002!important}
+body.invoice-workspace-active #billGeneratorPanel .add-invoice-window-controls{display:flex!important;gap:7px!important;margin-left:4px!important}
+body.invoice-workspace-active #billGeneratorPanel .add-invoice-window-btn{width:32px!important;height:32px!important;min-width:32px!important;padding:0!important;border-radius:8px!important;background:#3b4655!important;color:#fff!important;border:1px solid #687487!important;font-size:20px!important;line-height:1!important}
+body.invoice-workspace-active #billGeneratorPanel .add-invoice-window-btn.close{background:#d92d43!important;border-color:#f16b7a!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content{
+  max-width:1450px!important;margin:0 auto!important;padding:26px 28px 30px!important;
+  background:#fff!important;border:1px solid #e1e6ed!important;border-top:4px solid #f58220!important;
+  border-radius:16px!important;box-shadow:0 12px 34px #17203310!important
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-builder{padding:0!important;margin:0!important;background:transparent!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-fields-grid{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:4px 18px!important;
+  margin:16px 0 22px!important;padding:17px 18px 6px!important;
+  background:#fafbfc!important;border:1px solid #e8edf2!important;border-radius:12px!important
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-fields-grid>div{min-width:0!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-fields-grid label,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content>label{
+  display:block!important;margin:0 0 5px!important;color:#303b49!important;font-size:12px!important;font-weight:800!important;letter-spacing:.1px!important
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content input:not([type="checkbox"]),
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content select,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content textarea{
+  width:100%!important;min-width:0!important;min-height:40px!important;margin:0 0 13px!important;padding:10px 12px!important;
+  color:#202733!important;background:#fff!important;border:1px solid #d7dee7!important;border-radius:9px!important;
+  box-shadow:inset 0 1px 2px #17203308!important;font-size:13px!important;transition:border-color .15s,box-shadow .15s!important
+}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content textarea{min-height:58px!important;line-height:1.45!important}
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content input:focus,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content select:focus,
+body.invoice-workspace-active #billGeneratorPanel .bill-generator-content textarea:focus{
+  outline:0!important;border-color:#f58220!important;box-shadow:0 0 0 3px #f5822020!important
+}
+body.invoice-workspace-active #billGeneratorPanel #customInvoiceNo{background:#fff7ef!important;color:#a64b0a!important;font-weight:800!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-customer-autocomplete{position:relative!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-customer-suggestions{z-index:10080!important;border:1px solid #f0b477!important;border-radius:0 0 10px 10px!important;box-shadow:0 12px 26px #17203320!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header{
+  display:grid!important;grid-template-columns:minmax(0,1fr) 15% 17% 16%!important;gap:0!important;
+  margin:20px 0 0!important;padding:13px 15px!important;border:1px solid #d6e0eb!important;border-bottom:0!important;
+  border-radius:11px 11px 0 0!important;background:linear-gradient(100deg,#fff3e8,#f4f7fb)!important;
+  color:#303b49!important;font-size:11px!important;font-weight:900!important;letter-spacing:.35px!important
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems{border:1px solid #d6e0eb!important;border-radius:0 0 11px 11px!important;overflow:visible!important;background:#fff!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+  background:#fff!important;border:0!important;border-bottom:1px solid #e7ecf2!important;border-radius:0!important;
+  padding:14px 15px!important;box-shadow:none!important
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-desc{font-weight:700!important;color:#202733!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-description{border-color:#dfe5ec!important;background:#fcfdff!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-qty,
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-rate{min-height:39px!important;border-radius:8px!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-add-item{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;
+  margin:13px 0 18px!important;padding:10px 17px!important;border:1px solid #f4b77f!important;border-radius:22px!important;
+  background:#fff8f1!important;color:#b6530b!important;font-size:13px!important;font-weight:800!important;box-shadow:none!important
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-add-item:hover{background:#fff0e1!important;transform:translateY(-1px)!important}
+body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:14px!important;
+  align-items:end!important;margin:12px 0 14px!important;padding:18px!important;
+  border:1px solid #e6ebf1!important;border-radius:12px!important;background:#fafbfc!important
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-previous-balance-wrap>div{gap:8px!important}
+body.invoice-workspace-active #billGeneratorPanel #removePreviousBalanceBtn{min-height:39px!important;border-radius:8px!important}
+body.invoice-workspace-active #billGeneratorPanel #customAddToDailySale{accent-color:#f58220!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:9px!important;
+  margin:18px 0 20px!important;padding:0!important;border:0!important;background:transparent!important
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div{
+  min-height:47px!important;padding:12px 14px!important;border:1px solid #e2e8f0!important;border-radius:9px!important;
+  background:#f8fafc!important;color:#344054!important;font-size:12px!important
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div strong{color:#202733!important;font-weight:900!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div.grand{background:#fff5eb!important;border:1px solid #f3b77c!important;color:#9a4808!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div.grand strong{color:#c45a08!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div.balance{background:#eef9f2!important;border:1px solid #b9e2c7!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div.balance strong{color:#16804a!important}
+body.invoice-workspace-active #billGeneratorPanel #customBillNotes{min-height:76px!important}
+body.invoice-workspace-active #billGeneratorPanel .custom-generate-btn{
+  min-height:44px!important;padding:12px 24px!important;border-radius:10px!important;
+  background:linear-gradient(110deg,#e96d0c,#fa8b25)!important;color:#fff!important;font-weight:900!important;
+  box-shadow:0 6px 15px #f5822030!important
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-generate-btn:hover{filter:brightness(1.05)!important;transform:translateY(-1px)!important}
+@media(max-width:900px){
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator{padding:0 12px 20px!important}
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator-title{margin:0 -12px 14px!important;padding:10px 13px!important;flex-wrap:wrap!important}
+ body.invoice-workspace-active #billGeneratorPanel .bill-generator-content{padding:17px 14px 22px!important}
+ body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ body.invoice-workspace-active #billGeneratorPanel .custom-live-totals{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:560px){
+ body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-actions{order:3;width:100%;margin:0!important}
+ body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-actions button{flex:1}
+ body.invoice-workspace-active #billGeneratorPanel .invoice-fields-grid,
+ body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields{grid-template-columns:1fr!important}
+ body.invoice-workspace-active #billGeneratorPanel .custom-live-totals{grid-template-columns:1fr!important}
+ body.invoice-workspace-active #billGeneratorPanel .invoice-items-header{grid-template-columns:minmax(0,1fr) 18% 20% 20%!important;padding:10px 7px!important;font-size:9px!important}
+}
+</style>
+
+
+<style id="fp-expense-professional-ui">
+/* Shared professional expense-entry design. Existing field IDs and save handlers are retained. */
+#expenseModal{z-index:10020;padding:18px;background:rgba(13,20,31,.68);backdrop-filter:blur(3px)}
+#expenseModal .fp-expense-window{width:min(1050px,100%);max-height:94vh;overflow:auto;padding:0;border-radius:17px;border:1px solid #e4e7ec;box-shadow:0 22px 70px #0004;background:#f7f8fa}
+#expenseModal .fp-expense-titlebar{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:17px 22px;background:linear-gradient(110deg,#111827,#273449);border-bottom:4px solid #f58220;color:#fff}
+#expenseModal .fp-expense-titlebar h2{margin:0;color:#fff;font-size:21px;font-weight:800}
+#expenseModal .fp-expense-titlebar p{margin:4px 0 0;color:#c7d0dd;font-size:12px}
+.fp-expense-heading{display:flex;align-items:center;gap:13px}.fp-expense-heading-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,#ff9b38,#ed6b12);color:#fff;font-size:25px}
+#expenseModal .expense-window-controls{display:flex;gap:7px}#expenseModal .expense-window-btn{width:34px;height:32px;padding:0;background:#3b485b;color:#fff;border:1px solid #64748b;font-size:19px}#expenseModal .expense-window-btn.expense-window-close{background:#dc3545;border-color:#dc3545}
+.fp-expense-context{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 22px;background:#fff;border-bottom:1px solid #e5e8ed;color:#657184;font-size:12px}.fp-expense-context b{color:#202b3d}
+#expenseModal .fp-expense-content{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:16px;padding:18px;background:#f3f5f8}
+.fp-expense-form-card{min-width:0;background:#fff;border:1px solid #e1e5eb;border-radius:13px;overflow:hidden;box-shadow:0 4px 15px #1720330b}
+.fp-expense-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 17px;background:linear-gradient(105deg,#f58220,#ff9b38);color:#fff}.fp-expense-card-head b{font-size:16px}.fp-expense-card-head span{font-size:10px;opacity:.9}
+.fp-expense-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:17px}.fp-expense-fields label{display:block;min-width:0;color:#263244;font-size:12px;font-weight:800}.fp-expense-fields input,.fp-expense-fields select,.fp-expense-fields textarea{display:block;width:100%;min-width:0;margin:6px 0 0;padding:11px 12px;border:1px solid #d7dde5;border-radius:8px;background:#fff;color:#202b3d;font-size:13px}.fp-expense-fields textarea{min-height:76px;resize:vertical}.fp-expense-fields input:focus,.fp-expense-fields select:focus,.fp-expense-fields textarea:focus{outline:2px solid #f5822030;border-color:#f58220}.fp-expense-wide{grid-column:1/-1}.fp-amount-wrap{display:flex;align-items:center;margin-top:6px;border:1px solid #d7dde5;border-radius:8px;overflow:hidden}.fp-amount-wrap span{padding:11px 12px;background:#f1f3f6;color:#687386;border-right:1px solid #d7dde5}.fp-expense-fields .fp-amount-wrap input{border:0;margin:0;border-radius:0;box-shadow:none}
+.fp-expense-actions{display:flex;gap:9px;flex-wrap:wrap;padding:0 17px 17px}.fp-expense-actions button{font-weight:800;padding:11px 15px}.fp-expense-save{background:#198754;color:#fff}.fp-expense-clear{background:#3d4653;color:#fff}.fp-expense-back{background:#fff;color:#c62828;border:1px solid #dc3545}
+.fp-expense-side-note{align-self:stretch;padding:19px 16px;border:1px solid #e4e7ec;border-top:4px solid #f58220;border-radius:13px;background:linear-gradient(160deg,#fff,#fff8f1);box-shadow:0 4px 15px #1720330b}.fp-expense-side-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#fff0e2;color:#e66e13;font-size:25px}.fp-expense-side-note h3{margin:15px 0 7px;color:#202b3d;font-size:17px}.fp-expense-side-note p{margin:0;color:#697586;font-size:12px;line-height:1.65}.fp-expense-side-rule{height:1px;background:#eadfd5;margin:20px 0 12px}.fp-expense-side-note small,.fp-expense-side-note b{display:block}.fp-expense-side-note small{color:#8993a2;font-size:10px}.fp-expense-side-note b{margin-top:4px;color:#d7650c;font-size:12px}
+#generalExpenseEntryPanel.fp-general-expense-entry{padding:0!important;margin:10px 0 18px!important;border:0!important;background:transparent!important}.fp-general-expense-layout{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:16px;align-items:stretch}
+@media(max-width:700px){#expenseModal .fp-expense-content,.fp-general-expense-layout{grid-template-columns:1fr}#expenseModal .fp-expense-side-note,.fp-general-expense-layout .fp-expense-side-note{display:none}.fp-expense-fields{grid-template-columns:1fr}.fp-expense-wide{grid-column:auto}.fp-expense-context{padding:10px 14px}#expenseModal .fp-expense-titlebar{padding:13px 15px}#expenseModal .fp-expense-content{padding:10px}}
+
+/* Exact screenshot-style Expense Entry layout */
+#expenseModal{align-items:center!important;justify-content:center!important}
+#expenseModal .fp-expense-window{width:min(1380px,98vw)!important;max-height:96vh!important;overflow:auto!important;background:#f6f7f9!important;border-radius:16px!important}
+#expenseModal .fp-expense-titlebar{background:#fff!important;color:#101820!important;border-bottom:1px solid #e4e8ee!important;padding:12px 20px!important}
+#expenseModal .fp-expense-titlebar h2{color:#101820!important;font-size:23px!important}
+#expenseModal .fp-expense-titlebar p{color:#5f6875!important;font-size:13px!important}
+#expenseModal .fp-expense-context{padding:9px 20px!important;background:#fff!important}
+#expenseModal .fp-expense-content{grid-template-columns:minmax(0,1.2fr) minmax(390px,.9fr)!important;gap:16px!important;padding:16px!important;background:#f3f5f8!important;align-items:stretch!important}
+#expenseModal .fp-expense-form-card,#expenseModal .fp-expense-side-card{border:1px solid #e0e5eb!important;border-radius:15px!important;background:#fff!important;box-shadow:0 5px 16px #15223812!important}
+#expenseModal .fp-expense-card-head,#expenseModal .fp-expense-side-head{min-height:56px;padding:12px 16px!important;background:linear-gradient(105deg,#f58220,#ff8c00)!important;color:#fff!important}
+#expenseModal .fp-expense-card-head b,#expenseModal .fp-expense-side-head b{font-size:18px!important}
+#expenseModal .fp-expense-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px 16px!important;padding:16px!important}
+#expenseModal .fp-expense-fields label{font-size:13px!important;color:#151b25!important}
+#expenseModal .fp-expense-fields label em{color:#e12626;font-style:normal}
+#expenseModal .fp-expense-fields input,#expenseModal .fp-expense-fields select,#expenseModal .fp-expense-fields textarea{min-height:43px!important;border:1px solid #cbd2dc!important;border-radius:9px!important;font-size:14px!important;padding:10px 12px!important}
+#expenseModal .fp-expense-fields textarea{min-height:76px!important}
+#expenseModal .fp-expense-wide{grid-column:1/-1!important}
+#expenseModal .fp-expense-count{display:block;text-align:right;color:#667085;font-size:10px}
+#expenseModal .fp-expense-file-wrap{display:flex;align-items:center;gap:9px;margin-top:6px;padding:4px 9px;border:1px solid #cbd2dc;border-radius:9px;min-height:43px}
+#expenseModal .fp-expense-file-wrap input{border:0!important;padding:3px!important;min-height:32px!important}
+#expenseModal .fp-expense-hidden-staff{display:none!important}
+#expenseModal .fp-expense-actions{padding:0 16px 16px!important;display:grid!important;grid-template-columns:1fr 1fr auto!important}
+#expenseModal .fp-expense-actions button{min-height:46px!important;border-radius:10px!important;font-size:14px!important}
+#expenseModal .fp-expense-right-column{display:flex;flex-direction:column;gap:16px;min-width:0}
+#expenseModal .fp-expense-side-card{overflow:hidden}
+#expenseModal .fp-expense-side-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#expenseModal .fp-expense-side-head button{border:0;border-radius:8px;background:#ffb000;color:#6b3300;padding:8px 12px;font-weight:800;cursor:pointer;white-space:nowrap}
+#expenseModal .fp-expense-category-list{padding:9px 12px 13px;display:grid;gap:5px}
+#expenseModal .fp-expense-category-row{display:flex;align-items:center;gap:10px;min-height:35px;padding:4px 8px;border-radius:8px;background:#f1f3f6;color:#151b25;font-size:13px;font-weight:700}
+#expenseModal .fp-expense-category-row .cat-icon{width:38px;text-align:center;font-size:17px}
+#expenseModal .fp-expense-category-row .cat-name{flex:1}
+#expenseModal .fp-expense-category-row button{border:0;background:transparent;color:#087bd4;font-size:17px;cursor:pointer;padding:2px 5px}
+#expenseModal .fp-expense-category-row button:last-child{color:#e21d2b}
+#expenseModal .fp-expense-recent-list{padding:8px 10px 12px;overflow:auto;max-height:310px}
+#expenseModal .fp-expense-recent-list table{width:100%;border-collapse:collapse;font-size:11px}
+#expenseModal .fp-expense-recent-list th{background:#f58220;color:#fff;text-align:left;padding:8px 6px;white-space:nowrap}
+#expenseModal .fp-expense-recent-list td{padding:8px 6px;border-bottom:1px solid #e7ebf0}
+#expenseModal .fp-expense-recent-list tr:nth-child(even){background:#f5f6f8}
+#expenseModal.sale-maximized .fp-expense-window{width:100%!important;max-height:100vh!important;height:100vh!important;border-radius:0!important}
+@media(max-width:900px){#expenseModal .fp-expense-content{grid-template-columns:1fr!important}#expenseModal .fp-expense-right-column{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:650px){#expenseModal .fp-expense-form-grid{grid-template-columns:1fr!important}#expenseModal .fp-expense-wide{grid-column:auto!important}#expenseModal .fp-expense-right-column{grid-template-columns:1fr}#expenseModal .fp-expense-actions{grid-template-columns:1fr!important}}
+</style>
+
+
+
+
+
+<style id="fp-daily-sale-printer-left-v261">
+/* V2.6.2: reserve a real first grid column for the printer artwork.
+   Visual-only CSS override; original sale fields, IDs, handlers and calculations remain untouched. */
+#saleModal .sale-modal-content{
+  display:grid!important;
+  grid-template-columns:210px minmax(0,1fr) minmax(0,1fr)!important;
+  grid-template-rows:auto auto auto auto minmax(58px,auto)!important;
+  column-gap:22px!important;row-gap:14px!important;
+  padding:20px 24px 18px!important;
+  align-content:space-between!important;
+}
+#saleModal .sale-modal-content:before{
+  content:""!important;
+  position:absolute!important;left:8px!important;top:50%!important;
+  transform:translateY(-50%)!important;
+  width:190px!important;height:250px!important;
+  display:block!important;z-index:0!important;
+  background-position:center!important;background-repeat:no-repeat!important;background-size:contain!important;
+  pointer-events:none!important;
+}
+#saleModal .sale-customer-grid{grid-column:2/4!important;grid-row:1!important}
+#saleModal .sale-modal-content>.sale-field:has(#sDesc){grid-column:2!important;grid-row:2!important}
+#saleModal .sale-modal-content>.sale-quantity-grid{grid-column:3!important;grid-row:2!important}
+#saleModal .sale-modal-content>#amountField{grid-column:2!important;grid-row:3!important}
+#saleModal .sale-modal-content>.sale-field:has(#sType){grid-column:3!important;grid-row:3!important}
+#saleModal .sale-modal-content>.sale-total-display{grid-column:2!important;grid-row:4!important}
+#saleModal .sale-modal-content>#balanceField{grid-column:3!important;grid-row:4!important}
+#saleModal .sale-modal-actions{grid-column:2/4!important;grid-row:5!important}
+#saleModal .sale-modal-content>*{min-width:0!important}
+@media(max-width:1000px){
+ #saleModal .sale-modal-content{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;padding:16px!important;gap:12px!important}
+ #saleModal .sale-modal-content:before{display:none!important}
+ #saleModal .sale-customer-grid{grid-column:1/3!important;grid-row:auto!important}
+ #saleModal .sale-modal-content>.sale-field:has(#sDesc),#saleModal .sale-modal-content>#amountField,#saleModal .sale-modal-content>.sale-total-display{grid-column:1!important;grid-row:auto!important}
+ #saleModal .sale-modal-content>.sale-quantity-grid,#saleModal .sale-modal-content>.sale-field:has(#sType),#saleModal .sale-modal-content>#balanceField{grid-column:2!important;grid-row:auto!important}
+ #saleModal .sale-modal-actions{grid-column:1/3!important;grid-row:auto!important}
+}
+@media(max-width:560px){
+ #saleModal .sale-modal-content{grid-template-columns:minmax(0,1fr)!important}
+ #saleModal .sale-customer-grid,#saleModal .sale-modal-content>.sale-field:has(#sDesc),#saleModal .sale-modal-content>.sale-quantity-grid,#saleModal .sale-modal-content>#amountField,#saleModal .sale-modal-content>.sale-field:has(#sType),#saleModal .sale-modal-content>.sale-total-display,#saleModal .sale-modal-content>#balanceField,#saleModal .sale-modal-actions{grid-column:1!important;grid-row:auto!important}
+}
+</style>
+
+
+
+
+<!-- V2.7.5: Daily Sales ledger columns aligned with Daily Sale Entry summary; no calculation/actions changed -->
+
+<!-- V2.7.6: Blink UNPAID / DUE badge beneath customer name when outstanding balance exists -->
+<style>
+.daily-sale-due-wrap{margin-top:6px;display:block}
+.daily-sale-due-blink{display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:#fff0f0;border:1px solid #ef9a9a;color:#c62828;font-size:10px;font-weight:900;letter-spacing:.35px;line-height:1.2;white-space:nowrap;animation:fozanDueBlink 1.15s ease-in-out infinite}
+@keyframes fozanDueBlink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(198,40,40,0)}50%{opacity:.38;box-shadow:0 0 0 3px rgba(198,40,40,.12)}}
+@media(prefers-reduced-motion:reduce){.daily-sale-due-blink{animation:none}}
+</style>
+
+<!-- V2.7.7: Editable branch user display names in Admin Settings; dynamic header user label -->
+
+<style id="fozan-invoice-window-stable-final-v2813">
+/* V2.8.18: Fixed-size Invoice Management window; search results never resize it. */
+body.invoices-register-fullscreen #side-invoices{
+  position:fixed!important;inset:0!important;z-index:10060!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100vw!important;height:100vh!important;min-height:100vh!important;
+  box-sizing:border-box!important;padding:20px!important;margin:0!important;
+  overflow:hidden!important;background:rgba(15,23,42,.58)!important;
+}
+body.invoices-register-fullscreen #side-invoices .invoice-register-panel{
+  width:min(94vw,1320px)!important;max-width:1320px!important;
+  height:72vh!important;min-height:420px!important;max-height:760px!important;
+  margin:0 auto!important;padding:20px!important;box-sizing:border-box!important;
+  display:flex!important;flex-direction:column!important;overflow:hidden!important;
+}
+body.invoices-register-fullscreen #side-invoices .monthly-dues-content{
+  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+  min-height:0!important;width:100%!important;overflow:hidden!important;
+}
+body.invoices-register-fullscreen #side-invoices .invoice-register-tools{
+  flex:0 0 auto!important;display:grid!important;
+  grid-template-columns:minmax(220px,1fr) minmax(180px,238px)!important;
+  align-items:center!important;gap:10px!important;width:100%!important;margin:0 0 10px!important;
+}
+body.invoices-register-fullscreen #side-invoices .invoice-register-tools input,
+body.invoices-register-fullscreen #side-invoices .invoice-register-tools select{
+  width:100%!important;min-width:0!important;margin:0!important;
+}
+body.invoices-register-fullscreen #side-invoices #invoiceRegisterList{
+  flex:1 1 auto!important;min-height:0!important;width:100%!important;
+  overflow:auto!important;overscroll-behavior:contain!important;
+}
+body.invoices-register-fullscreen #side-invoices .invoice-register-table{
+  width:100%!important;min-width:900px!important;
+}
+@media(max-width:760px){
+  body.invoices-register-fullscreen #side-invoices{padding:10px!important}
+  body.invoices-register-fullscreen #side-invoices .invoice-register-panel{
+    width:calc(100vw - 20px)!important;height:calc(100vh - 20px)!important;
+    min-height:0!important;max-height:calc(100vh - 20px)!important;padding:14px!important;
+  }
+  body.invoices-register-fullscreen #side-invoices .invoice-register-tools{
+    grid-template-columns:minmax(0,1fr)!important;gap:5px!important;
+  }
+}
+</style>
+
+
+<style id="fozan-invoice-window-active-fixed-v2814">
+/* V2.8.18: Target the real active state used by showSidePanel(). Keep the
+   Invoice Management window the same size whether results exist or not. */
+#side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized){
+  position:fixed!important;
+  inset:0!important;
+  z-index:10060!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100vw!important;
+  height:100vh!important;
+  min-height:100vh!important;
+  margin:0!important;
+  padding:20px!important;
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+  background:rgba(15,23,42,.58)!important;
+}
+#side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized)>.invoice-register-panel{
+  display:flex!important;
+  flex-direction:column!important;
+  width:min(94vw,1320px)!important;
+  max-width:1320px!important;
+  height:92vh!important;min-height:92vh!important;max-height:92vh!important;
+  margin:0!important;
+  padding:20px!important;
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+}
+#side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized)>.invoice-register-panel>.monthly-dues-content{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  width:100%!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+#side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-tools{
+  display:grid!important;
+  grid-template-columns:minmax(220px,1fr) minmax(180px,238px)!important;
+  flex:0 0 auto!important;
+  gap:10px!important;
+  width:100%!important;
+  margin:0 0 10px!important;
+}
+#side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-tools input,
+#side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-tools select{
+  width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+}
+#side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) #invoiceRegisterList{
+  flex:1 1 auto!important;
+  width:100%!important;
+  min-height:0!important;
+  overflow:auto!important;
+  overscroll-behavior:contain!important;
+}
+#side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-table{
+  width:100%!important;
+  min-width:900px!important;
+}
+@media(max-width:760px){
+  #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized){
+    padding:10px!important;
+  }
+  #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized)>.invoice-register-panel{
+    width:calc(100vw - 20px)!important;
+    height:calc(100vh - 20px)!important;
+    min-height:0!important;
+    max-height:calc(100vh - 20px)!important;
+    padding:14px!important;
+  }
+  #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-tools{
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:5px!important;
+  }
+}
+</style>
+
+
+<script id="fozan-payroll-portal-v2857">
+(function(){
+  function portalPayrollWindow(){
+    const panel=document.getElementById('side-expenses');
+    if(panel&&panel.parentElement!==document.body)document.body.appendChild(panel);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',portalPayrollWindow,{once:true});
+  else portalPayrollWindow();
+})();
+<\/script>
+
+<style id="fozan-invoice-window-height-v28134">
+/* V2.8.134: Increase only Invoice Management window height; preserve all functions and graphic styling. */
+body.invoices-register-fullscreen #side-invoices .invoice-register-panel{
+  height:92vh!important; min-height:88vh!important; max-height:calc(100vh - 16px)!important;
+  width:min(96vw,1490px)!important; max-width:1490px!important;
+}
+@media(max-height:700px){
+ body.invoices-register-fullscreen #side-invoices .invoice-register-panel{
+  height:calc(100vh - 16px)!important; min-height:calc(100vh - 16px)!important; max-height:calc(100vh - 16px)!important;
+ }
+}
+</style>
+
+
+
+
+</body></html>`);
+  doc.close();
+
+  const startPrint=()=>{
+    printWindow.focus();
+    printWindow.print();
+  };
+  if(doc.readyState==='complete')setTimeout(startPrint,350);
+  else printWindow.addEventListener('load',()=>setTimeout(startPrint,350),{once:true});
+}
+function ensureManagementBackButtons(){
+  document.querySelectorAll('.side-view').forEach(section=>{
+    // Monthly Credit & Balance uses its own window controls, not a dashboard button.
+    if(section.id==='side-wedding-cards'){
+      section.querySelectorAll('.management-back-btn, .wedding-window-toolbar').forEach(btn=>btn.remove());
+      section.classList.remove('wedding-window-minimized');
+      return;
+    }
+    if(section.id==='side-credit'){
+      section.querySelectorAll('.management-back-btn').forEach(btn=>btn.remove());
+      section.querySelector('.monthly-dues-head')?.classList.remove('management-header-with-back');
+      return;
+    }
+    if(section.id==='side-expenses'){
+      section.querySelectorAll('.management-back-btn, .payroll-back-btn').forEach(btn=>btn.remove());
+      section.querySelector('.expenses-window-head')?.classList.remove('management-header-with-back');
+      return;
+    }
+    if(section.id==='side-overdue'){
+      section.querySelectorAll('.management-back-btn, .invoice-register-back, .payroll-back-btn').forEach(btn=>btn.remove());
+      section.querySelector('.outstanding-window-head')?.classList.remove('management-header-with-back');
+      return;
+    }
+    if(section.id==='side-invoices'){
+      section.querySelectorAll('.management-back-btn, .invoice-register-back').forEach(btn=>btn.remove());
+      section.querySelector('.invoice-register-heading')?.classList.remove('management-header-with-back');
+      return;
+    }
+    if(section.id==='side-quotes'){
+      section.querySelectorAll('.management-back-btn, .invoice-register-back').forEach(btn=>btn.remove());
+      section.querySelector('.quote-window-head')?.classList.remove('management-header-with-back');
+      return;
+    }
+    if(section.id==='side-customers'){
+      section.querySelectorAll('.management-back-btn, .invoice-register-back').forEach(btn=>btn.remove());
+      return;
+    }
+    if(section.id==='side-items'){
+      section.querySelectorAll('.management-back-btn, .invoice-register-back').forEach(btn=>btn.remove());
+      return;
+    }
+    // Keep exactly one dashboard-return control in each management tab.
+    // Remove older tab-specific Back buttons that otherwise appeared beside it.
+    section.querySelectorAll('.invoice-register-back, .payroll-back-btn').forEach(oldBack=>oldBack.remove());
+    const existing=section.querySelectorAll('.management-back-btn');
+    if(existing.length){
+      existing.forEach((btn,index)=>{if(index>0)btn.remove();});
+      return;
+    }
+    const back=document.createElement('button');
+    back.type='button';back.className='management-back-btn';
+    back.textContent='← Back to Dashboard';
+    back.addEventListener('click',()=>closeManagementSection());
+    const panel=section.firstElementChild;
+    if(!panel){section.appendChild(back);return;}
+    const header=panel.querySelector(':scope > .monthly-dues-head, :scope > .report-heading, :scope > .sidebar-menu-head, :scope > .invoice-register-head, :scope > .page-heading');
+    if(header){
+      header.appendChild(back);
+      header.classList.add('management-header-with-back');
+    }else{
+      panel.insertBefore(back,panel.firstChild);
+    }
+  });
+}
+function minimizeCreditWindow(){
+  const section=document.getElementById('side-credit');
+  if(!section)return;
+  section.classList.toggle('credit-window-minimized');
+}
+function toggleCreditWindowMaximize(){
+  const section=document.getElementById('side-credit');
+  const button=document.getElementById('creditWindowMaximize');
+  if(!section)return;
+  section.classList.remove('credit-window-minimized');
+  const maximized=section.classList.toggle('credit-window-maximized');
+  if(button){
+    button.textContent=maximized?'❐':'□';
+    button.title=maximized?'Restore':'Maximize';
+    button.setAttribute('aria-label',maximized?'Restore':'Maximize');
+  }
+}
+function closeCreditWindow(){
+  const section=document.getElementById('side-credit');
+  if(section)section.classList.remove('credit-window-minimized','credit-window-maximized');
+  const button=document.getElementById('creditWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+  closeManagementSection();
+}
+
+/* Overall Credit & Balance window controls */
+function minimizeOutstandingWindow(){
+  const section=document.getElementById('side-overdue');
+  if(!section)return;
+  section.classList.remove('outstanding-window-maximized');
+  section.classList.toggle('outstanding-window-minimized');
+  const button=document.getElementById('outstandingWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+}
+function toggleOutstandingWindowMaximize(){
+  const section=document.getElementById('side-overdue');
+  const button=document.getElementById('outstandingWindowMaximize');
+  if(!section)return;
+  section.classList.remove('outstanding-window-minimized');
+  const maximized=section.classList.toggle('outstanding-window-maximized');
+  if(button){button.textContent=maximized?'❐':'□';button.title=maximized?'Restore':'Maximize';button.setAttribute('aria-label',maximized?'Restore':'Maximize');}
+}
+function closeOutstandingWindow(){
+  const section=document.getElementById('side-overdue');
+  if(section)section.classList.remove('outstanding-window-minimized','outstanding-window-maximized');
+  const button=document.getElementById('outstandingWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+  closeManagementSection();
+}
+
+/* Expenses & Staff Salary window controls */
+function resetExpensesWindow(){
+  const section=document.getElementById('side-expenses');
+  if(section)section.classList.remove('expenses-window-minimized','expenses-window-maximized');
+  const button=document.getElementById('expensesWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+}
+function minimizeExpensesWindow(){
+  const section=document.getElementById('side-expenses');
+  if(!section)return;
+  section.classList.remove('expenses-window-maximized');
+  section.classList.toggle('expenses-window-minimized');
+  const button=document.getElementById('expensesWindowMaximize');
+  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
+}
+function toggleExpensesWindowMaximize(){
+  const section=document.getElementById('side-expenses');
+  const button=document.getElementById('expensesWindowMaximize');
+  if(!section)return;
+  section.classList.remove('expenses-window-minimized');
+  const maximized=section.classList.toggle('expenses-window-maximized');
+  if(button){button.textContent=maximized?'❐':'□';button.title=maximized?'Restore':'Maximize';button.setAttribute('aria-label',maximized?'Restore':'Maximize');}
+}
+function closeExpensesWindow(){
+  resetExpensesWindow();
+  closeManagementSection();
+}
+
+function closeManagementSection(){
+  document.querySelectorAll('.side-view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.side-link').forEach(el=>el.classList.remove('active'));
+  document.body.classList.remove('expenses-center-open','customer-form-open','item-form-open','invoices-register-fullscreen');
+  const report=document.getElementById('fullMonthlyReport');
+  if(report){report.classList.remove('open');report.setAttribute('aria-hidden','true');}
+}
+
+
+function routineRows(){
+  const rows=(data.sales||[]).filter(x=>['routine_item','routine_payment'].includes(x.type));
+  return activeBranch==='all'?rows:rows.filter(x=>String(x.branch_id||'1')===String(activeBranch));
+}
+function routineMoney(value){return 'Rs. '+Number(value||0).toLocaleString('en-PK',{maximumFractionDigits:2});}
+function renderRoutineLedger(){
+  const search=(document.getElementById('routineSearch')?.value||'').trim().toLocaleLowerCase();
+  const rows=routineRows();
+  const matches=search?rows.filter(x=>String(x.customer||'').toLocaleLowerCase().includes(search)||String(x.mobile||'').toLowerCase().includes(search)):[];
+  const names=[...new Set(matches.map(x=>String(x.customer||'').trim()).filter(Boolean))];
+  const exactName=names.find(name=>name.toLocaleLowerCase()===search);
+  const matchEl=document.getElementById('routineCustomerMatches');
+  if(matchEl)matchEl.textContent=search?(names.length?('Matching customers: '+names.join(' • ')):'No matching routine customer found.'):'Enter a customer name to view their saved records.';
+  const selectedName=exactName||(names.length===1?names[0]:'');
+  const customerRows=selectedName?matches.filter(x=>String(x.customer||'').trim().toLocaleLowerCase()===String(selectedName).trim().toLocaleLowerCase()):[];
+  const charges=customerRows.filter(x=>x.type==='routine_item').reduce((n,x)=>n+Number(x.amount||0),0);
+  const received=customerRows.filter(x=>x.type==='routine_payment').reduce((n,x)=>n+Number(x.amount||0),0);
+  const balance=charges-received;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  set('routineCurrentBalance','Current Balance: '+routineMoney(balance));
+  set('routineTotalItems',routineMoney(charges));set('routineTotalReceived',routineMoney(received));set('routineOutstanding',routineMoney(balance));
+  const host=document.getElementById('routineHistory');if(!host)return;
+  if(!search){host.innerHTML='<div class="empty">Search a customer name or mobile number to view their complete routine ledger.</div>';return;}
+  if(!customerRows.length){
+    host.innerHTML=names.length>1?'<div class="empty">More than one customer matched. Please type the full customer name to view the correct ledger.</div>':'<div class="empty">No routine records found for this customer.</div>';
+    return;
+  }
+  customerRows.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')));
+  host.innerHTML='<h3 style="margin:15px 0 5px">Complete History — '+esc(selectedName)+'</h3><div style="overflow-x:auto"><table><thead><tr>'+(activeBranch==='all'?'<th>Branch</th>':'')+'<th>Date &amp; Time</th><th>Record</th><th>Item / Details</th><th>Amount</th><th>Running Balance</th></tr></thead><tbody>'+(()=>{
+    let running=0;
+    return customerRows.map(x=>{
+      const charge=x.type==='routine_item'?Number(x.amount||0):0;
+      const payment=x.type==='routine_payment'?Number(x.amount||0):0;
+      running+=charge-payment;
+      return '<tr>'+(activeBranch==='all'?'<td>'+esc(branchName(x.branch_id))+'</td>':'')+'<td>'+esc(x.date||'')+'<br>'+esc(x.time||'')+'</td><td><b style="color:'+(charge?'#c62828':'#198754')+'">'+(charge?'Item / Work':'Payment Received')+'</b></td><td>'+esc(x.desc||'')+'</td><td>'+routineMoney(x.amount)+'</td><td><b style="color:'+(running>0?'#c62828':'#198754')+'">'+routineMoney(running)+'</b></td></tr>';
+    }).join('');
+  })()+'</tbody></table></div>';
+}
+function clearRoutineForm(){
+  ['routineCustomer','routineMobile','routineDesc','routineAmount','routineReceived','routineNotes'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+}
+function saveRoutineEntry(){
+  if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');
+  if(activeBranch==='all')return alert('Combined Report is view-only. Select an office before adding a routine record.');
+  if(!requireActionPassword())return;
+  const customer=document.getElementById('routineCustomer').value.trim();
+  const mobile=document.getElementById('routineMobile').value.trim();
+  const desc=document.getElementById('routineDesc').value.trim();
+  const amount=Number(document.getElementById('routineAmount').value||0);
+  const received=Number(document.getElementById('routineReceived').value||0);
+  const notes=document.getElementById('routineNotes').value.trim();
+  if(!customer)return alert('Please enter customer name.');
+  if(!desc && amount>0)return alert('Please enter item / work description.');
+  if(!Number.isFinite(amount)||amount<0||!Number.isFinite(received)||received<0)return alert('Please enter valid amounts.');
+  if(amount===0&&received===0)return alert('Enter an item amount or payment received.');
+  const stamp=nowLocal();
+  const details=[desc,notes].filter(Boolean).join(' • ');
+  if(amount>0)data.sales.push({id:uid(),branch_id:activeBranch,type:'routine_item',amount,customer,mobile,desc:details||'Routine customer item',date:stamp.date,time:stamp.time,advance_payment:0,balance_payment:0});
+  if(received>0)data.sales.push({id:uid(),branch_id:activeBranch,type:'routine_payment',amount:received,customer,mobile,desc:'Payment received'+(notes?' • '+notes:''),date:stamp.date,time:stamp.time,advance_payment:received,balance_payment:0});
+  persist();
+  const search=document.getElementById('routineSearch');if(search)search.value=customer;
+  renderRoutineLedger();refreshManagementMenuCounts();clearRoutineForm();
+  alert('Routine customer record saved separately. No invoice was created.');
+}
+
+function showSidePanel(name){
+  saveFozanLastPage('panel:'+name);
+  ensureManagementBackButtons();
+  if(name==='expenses' && currentUserRole!=='admin'){alert('Staff Salary & Expenses is available to Admin only.');return;}
+  if(name==='report'){
+    // Monthly Report opens directly in the full CRM-style report view.
+    document.querySelectorAll('.side-view').forEach(el=>el.classList.remove('active'));
+    document.querySelectorAll('.side-link').forEach(el=>el.classList.toggle('active',el.dataset.panel==='report'));
+    openFullMonthlyReport();
+    return;
+  }
+  document.body.classList.toggle('expenses-center-open',name==='expenses' && !(document.querySelector('.side-view.active')?.id==='side-expenses'));
+  document.body.classList.toggle('invoices-register-fullscreen',name==='invoices');
+  const current=document.querySelector('.side-view.active');
+  const alreadyOpen=!!(current && current.id==='side-'+name);
+  const target=alreadyOpen?'':name;
+  document.body.classList.toggle('expenses-center-open',target==='expenses');
+  if(target!=='customers')document.body.classList.remove('customer-form-open');
+  if(target!=='items')document.body.classList.remove('item-form-open');
+  document.querySelectorAll('.side-view').forEach(el=>el.classList.toggle('active',!!target && el.id==='side-'+target));
+  document.querySelectorAll('.side-link').forEach(el=>el.classList.toggle('active',!!target && el.dataset.panel===target));
+  if(target==='expenses'){
+    resetExpensesWindow();
+    const pm=document.getElementById('payrollMonth');if(pm&&!pm.value)pm.value=currentMonthKey();
+    renderStaffPayroll();
+  }
+  if(target==='settings')loadFozanSettings();
+  if(target==='invoices')renderInvoiceRegister();
+  if(target==='routine')renderRoutineLedger();
+  if(target==='quotes'){resetQuoteRegisterWindow();renderQuoteRegister();}
+  if(target==='customers'){resetCustomerWindow();document.body.classList.add('customer-form-open');renderManagedCustomers();toggleCustomerBusinessFields();}
+  if(target==='items'){resetItemWindow();document.body.classList.add('item-form-open');renderManagedItems();resetManagedItemForm();}
+  if(target==='purchases')renderPurchasesModule();
+  if(target==='overdue'){
+    const count=document.getElementById('overdueNavCount');
+    if(count)count.textContent=String(getOverdueCustomerEntries().length);
+    renderOverallOutstanding();
+  }
+}
+function openFullMonthlyReport(){
+  const report=document.getElementById('fullMonthlyReport');
+  if(!report)return;
+  report.classList.add('open');report.setAttribute('aria-hidden','false');
+  const month=document.getElementById('mrMonth');
+  if(month)month.value=getSummaryMonth();
+  const branchSelect=document.getElementById('mrBranchFilter');
+  if(branchSelect){
+    if(currentUserRole==='branch'){
+      const ownBranch=String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1');
+      branchSelect.value=ownBranch;branchSelect.disabled=true;
+    }else{
