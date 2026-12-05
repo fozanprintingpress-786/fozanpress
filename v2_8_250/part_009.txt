@@ -1,3 +1,221 @@
+        <div><small>Net Salary After Leave</small><strong id="payrollNet" style="color:#e96e12">Rs. 0</strong></div>
+        <div><small>Advance Salary</small><strong id="payrollAdvance" style="color:#198754">Rs. 0</strong></div>
+        <div><small>Salary Paid</small><strong id="payrollPaid" style="color:#198754">Rs. 0</strong></div>
+        <div><small>Pending Salary</small><strong id="payrollDue">Rs. 0</strong></div>
+        <div><small>Total Staff</small><strong id="payrollStaffCount">0</strong></div>
+      </div>
+
+      <div class="payroll-section-title" id="fpdNewSalarySheet"><h3>Monthly Salary Sheet</h3><div class="payroll-print-tools"><button class="success" type="button" onclick="printStaffPayroll(true)">⬇ Save PDF</button><button class="muted" type="button" onclick="printStaffPayroll(false)">🖨 Print Sheet</button></div></div>
+      <div class="payroll-table-wrap"><div id="staffPayrollTable"><div class="empty">No staff added yet. Add your first employee above.</div></div></div>
+      <div id="payrollPrintArea" style="display:none"></div>
+            </div>
+          </main>
+        </div>
+      </div>
+      <div id="generalExpenseSection" style="display:none">
+        <div class="payroll-branch-head">
+          <label>Expense Month <input type="month" id="generalExpenseMonth" onchange="renderGeneralExpenses()"></label>
+          <label>Branch <select id="generalExpenseBranch" onchange="renderGeneralExpenses()"><option value="all">Both Branches</option><option value="1">PWD Head Office</option><option value="2">Bahria Enclave</option></select></label>
+        </div>
+        <div class="payroll-section-title general-expense-entry-head"><h3>Add New Expense</h3><button class="danger general-expense-open-btn" type="button" onclick="newExpense()">＋ Add Expense</button><span class="payroll-column-chip">Admin Control</span></div>
+        <div id="generalExpenseEntryPanel" class="fp-general-expense-entry" style="display:none">
+          <div class="fp-general-expense-layout">
+            <section class="fp-expense-form-card">
+              <div class="fp-expense-card-head"><b>＋ &nbsp;Expense Details</b><span>Required fields marked *</span></div>
+              <div class="fp-expense-fields">
+                <label>Expense Date *<input id="generalExpenseDate" type="date"></label>
+                <label>Branch / Paid From<select id="generalExpenseBranchEntry"><option value="1">PWD Head Office</option><option value="2">Bahria Enclave</option></select></label>
+                <label>Expense Category *<select id="generalExpenseCategory"></select></label>
+                <label>Amount (PKR) *<div class="fp-amount-wrap"><span>Rs.</span><input id="generalExpenseAmount" type="number" min="1" step="1" placeholder="0.00"></div></label>
+                <label class="fp-expense-wide">Description / Remarks<textarea id="generalExpenseDesc" placeholder="Enter expense details..."></textarea></label>
+              </div>
+              <div class="fp-expense-actions"><button class="fp-expense-save" type="button" onclick="saveGeneralExpense()">▣ &nbsp;Save Expense</button><button class="fp-expense-clear" type="button" onclick="resetGeneralExpenseForm()">＋ &nbsp;Clear</button><button class="fp-expense-back" type="button" onclick="toggleGeneralExpenseForm(false)">Close</button></div>
+            </section>
+            <aside class="fp-expense-side-note"><div class="fp-expense-side-icon">▤</div><h3>Expense Entry</h3><p>Choose a category and branch, enter the expense amount and add a clear description for your records.</p><div class="fp-expense-side-rule"></div><small>Fozan Printing Press</small><b>General Expense Register</b></aside>
+          </div>
+        </div>
+        <div class="payroll-section-title"><h3>Expense Categories</h3><button class="muted" type="button" onclick="manageExpenseCategories()">＋ Add / Rename / Delete Category</button></div>
+        <p class="payroll-note">صرف Admin ان categories کو manage کر سکتا ہے۔ مثال: Rent, Electricity, Internet, Tea / Food, Repair, Transport, Printing Material وغیرہ۔</p>
+        <div id="generalExpenseCategoryChips" class="expense-category-chips"></div>
+        <div class="payroll-section-title"><h3>General Expense Register</h3><strong id="generalExpenseTotal">Rs. 0</strong></div>
+        <div class="payroll-table-wrap"><div id="generalExpenseTable"></div></div>
+      </div>
+    </div>
+  </section>
+  <section class="side-view" id="side-purchases">
+  <div class="report-panel purchase-panel purchase-professional">
+    <div class="purchase-hero"><div class="purchase-hero-left"><span class="purchase-hero-icon">🛒</span><div><h2>Purchases &amp; Suppliers</h2><p>Manage supplier accounts, purchases and payments</p></div></div><div class="purchase-hero-actions"><span class="purchase-branch-pill">▣ &nbsp;All Branches</span><button class="purchase-control-btn" onclick="fpPurchaseControl()">⚙ Supplier Control</button><div class="purchase-window-controls" role="group" aria-label="Purchases window controls"><button type="button" title="Minimize" aria-label="Minimize Purchases window" onclick="fpPurchaseWindowMinimize()">−</button><button type="button" id="purchaseWindowMaximizeBtn" title="Maximize / Restore" aria-label="Maximize or restore Purchases window" onclick="fpPurchaseWindowMaximize()">□</button><button type="button" title="Close" aria-label="Close Purchases window" onclick="fpPurchaseWindowClose()">×</button></div></div><div class="purchase-hero-art" aria-hidden="true">📄 &nbsp;📦 &nbsp;🧾</div></div>
+    <div class="purchase-summary-grid purchase-metric-cards"><div class="purchase-metric orange"><span class="metric-icon">🛒</span><small>Total Purchases</small><strong id="purchaseTotal">Rs. 0</strong></div><div class="purchase-metric green"><span class="metric-icon">💳</span><small>Total Paid</small><strong id="purchasePaid">Rs. 0</strong></div><div class="purchase-metric blue"><span class="metric-icon">📑</span><small>Supplier Payables</small><strong id="purchasePayable">Rs. 0</strong></div><div class="purchase-metric purple"><span class="metric-icon">👥</span><small>Suppliers</small><strong id="purchaseSupplierCount">0</strong></div></div>
+    <div class="purchase-tabs purchase-prof-tabs"><button class="active" id="purchaseTabBtn" onclick="switchPurchaseTab('purchases')">📁 Purchase Register</button><button id="supplierTabBtn" onclick="switchPurchaseTab('suppliers')">👥 Vendors / Suppliers</button></div>
+    <div id="purchaseRegisterTab">
+      <div class="purchase-toolbar"><button class="bill-generate-btn" onclick="openPurchaseForm()">＋ Add Purchase</button><input id="purchaseSearch" placeholder="Search supplier, invoice, item…" oninput="renderPurchasesModule()"><select id="purchaseBranchFilter" onchange="renderPurchasesModule()"><option value="all">All Branches</option><option value="1">PWD Head Office</option><option value="2">Bahria Enclave</option></select></div>
+      <div id="purchaseRegisterList" class="purchase-table-wrap"></div>
+    </div>
+    <div id="supplierRegisterTab" style="display:none">
+      <div class="purchase-toolbar"><button class="bill-generate-btn" onclick="openSupplierForm()">＋ Add Vendor / Supplier</button><input id="supplierSearch" placeholder="Search supplier name / phone…" oninput="renderPurchasesModule()"></div>
+      <div id="supplierRegisterList" class="purchase-table-wrap"></div>
+    </div>
+  </div>
+</section>
+<section class="side-view" id="side-wedding-cards" aria-label="Wedding Cards Software">
+  <div class="fp-wedding-embed-shell">
+    <iframe id="fpWeddingCardsFrame" title="Fozan Wedding Cards V7.6.76" loading="eager" referrerpolicy="no-referrer"></iframe>
+  </div>
+</section>
+<section class="side-view" id="side-settings">
+    <div class="report-panel fp-settings-panel">
+      <div class="fp-settings-windowbar">
+        <div class="fp-settings-window-brand">
+          <span class="fp-settings-window-mark" aria-hidden="true">⚙</span>
+          <div class="fp-settings-window-brand-copy"><small>FOZAN PRINTING PRESS <i>•</i> ADMIN WORKSPACE</small><strong>System Settings</strong><span>Business configuration &amp; application preferences</span></div>
+        </div>
+        <div class="fp-settings-window-tools">
+          <span class="fp-settings-admin-badge"><i></i> ADMIN ACCESS</span>
+          <div class="fp-settings-window-controls" role="group" aria-label="Settings window controls">
+            <button type="button" id="fpSettingsMinimizeBtn" title="Minimize" aria-label="Minimize Settings" onclick="fpSettingsToggleMinimize()">−</button>
+            <button type="button" id="fpSettingsMaximizeBtn" title="Maximize" aria-label="Maximize Settings" onclick="fpSettingsToggleMaximize()">□</button>
+            <button type="button" id="fpSettingsCloseBtn" class="close" title="Close" aria-label="Close Settings" onclick="fpSettingsClose()">×</button>
+          </div>
+        </div>
+      </div>
+      <div class="fp-settings-content" id="fpSettingsContent">
+        <div class="fp-settings-hero">
+          <div class="fp-settings-hero-copy">
+            <div class="fp-settings-hero-kicker"><span></span> CONTROL CENTER</div>
+            <h1>Everything in your business, <em>under control.</em></h1>
+            <p>Manage your company profile, branch details, invoice rules and workspace appearance from one organized place.</p>
+            <div class="fp-settings-hero-pills"><span>▤ &nbsp; Business Profile</span><span>⌂ &nbsp; Branch Setup</span><span>⚙ &nbsp; System Preferences</span></div>
+          </div>
+          <div class="fp-settings-hero-art" aria-hidden="true">
+            <div class="fp-settings-art-orbit orbit-one"></div><div class="fp-settings-art-orbit orbit-two"></div>
+            <div class="fp-settings-art-disc"><div class="fp-settings-art-gear">⚙</div><b>FOZAN</b><small>PRINTING PRESS</small></div>
+            <div class="fp-settings-art-float art-float-top"><span>▦</span><div><small>BRANCHES</small><b>02 ACTIVE</b></div></div>
+            <div class="fp-settings-art-float art-float-bottom"><span>✓</span><div><small>WORKSPACE</small><b>CONFIGURED</b></div></div>
+            <div class="fp-settings-art-dot dot-a"></div><div class="fp-settings-art-dot dot-b"></div><div class="fp-settings-art-dot dot-c"></div>
+          </div>
+          <div class="fp-settings-hero-corner"></div>
+        </div>
+        <div class="fp-settings-notice">Settings are saved in this browser on this computer. Keep a separate backup of important business data.</div>
+      <form id="fpSettingsForm" onsubmit="event.preventDefault();saveFozanSettings()">
+        <div class="fp-settings-section"><h3>Business Profile</h3><div class="fp-settings-grid">
+          <label>Business Name<input id="setBusinessName" maxlength="100" placeholder="Fozan Printing Press"></label>
+          <label>Tagline / Services<input id="setTagline" maxlength="160" placeholder="Printing | Digital | Offset | Panaflex"></label>
+          <label>Main Phone<input id="setMainPhone" maxlength="40" placeholder="0330-5003388"></label>
+          <label>Email<input id="setEmail" type="email" maxlength="120" placeholder="info@example.com"></label>
+          <label>Website<input id="setWebsite" maxlength="120" placeholder="www.example.com"></label>
+          <label>Currency Symbol<input id="setCurrency" maxlength="8" placeholder="Rs."></label>
+        </div></div>
+        <div class="fp-settings-section"><h3>PWD Head Office</h3><div class="fp-settings-grid">
+          <label>Branch Name<input id="setBranch1Name" maxlength="80"></label>
+          <label>Phone Numbers<input id="setBranch1Phone" maxlength="100"></label>
+          <label class="wide">Address<textarea id="setBranch1Address" rows="2" maxlength="300"></textarea></label>
+        </div></div>
+        <div class="fp-settings-section"><h3>Bahria Enclave Branch</h3><div class="fp-settings-grid">
+          <label>Branch Name<input id="setBranch2Name" maxlength="80"></label>
+          <label>Phone Numbers<input id="setBranch2Phone" maxlength="100"></label>
+          <label class="wide">Address<textarea id="setBranch2Address" rows="2" maxlength="300"></textarea></label>
+        </div></div>
+        <div class="fp-settings-section"><h3>Branch User Names</h3><div class="fp-settings-grid">
+          <label>Head Office User Name<input id="setBranch1UserName" maxlength="80" placeholder="Imran Siddique"></label>
+          <label>Bahria Enclave User Name<input id="setBranch2UserName" maxlength="80" placeholder="Jawad Ahmed"></label>
+        </div></div>
+        <div class="fp-settings-section"><h3>Invoice Preferences</h3><div class="fp-settings-grid">
+          <label>Invoice Prefix<input id="setInvoicePrefix" maxlength="15" placeholder="FP"></label>
+          <label>Next Invoice Number<input id="setInvoiceNext" type="number" min="1" step="1"></label>
+          <label>Invoice Footer / Note<input id="setInvoiceFooter" maxlength="240" placeholder="Thank you for your business"></label>
+          <label>Default Payment Method<select id="setPaymentMethod"><option value="cash">Cash</option><option value="online">Online</option></select></label>
+        </div></div>
+        <div class="fp-settings-section"><h3>General Preferences</h3><div class="fp-settings-grid">
+          <label>Date Format<select id="setDateFormat"><option value="DD-MM-YYYY">DD-MM-YYYY</option><option value="YYYY-MM-DD">YYYY-MM-DD</option></select></label>
+          <label>Low Stock Alert Quantity<input id="setLowStock" type="number" min="0" step="1"></label>
+        </div></div>
+        <div class="fp-settings-section fp-appearance-settings"><h3>Appearance / Theme</h3><div class="fp-settings-grid">
+          <label>Software Theme<select id="setAppearanceTheme" onchange="setFozanTheme(this.value)"><option value="light">☀ Light Theme</option><option value="dark">🌙 Dark Theme</option></select></label>
+          <div class="fp-theme-help">Choose Light or Dark. The change applies immediately and is saved on this computer for your next visit.</div>
+        </div></div>
+        <div class="fp-settings-actions"><button type="submit" class="bill-generate-btn">✓ Save Settings</button><button type="button" class="muted" onclick="loadFozanSettings()">↻ Reload Saved</button><button type="button" class="muted" onclick="resetFozanSettings()">Reset Defaults</button></div>
+        <div id="fpSettingsMessage" class="fp-settings-message" role="status"></div>
+      </form>
+        <div class="fp-settings-minimized-note"><span>▣</span><div><b>Settings window minimized</b><small>Use the restore button above to reopen the settings workspace.</small></div></div>
+      </div>
+    </div>
+  </section>
+</div></div>
+</div>
+
+
+
+<div id="fullMonthlyReport" aria-hidden="true">
+ <div class="mr-shell">
+  <div class="mr-top">
+   <div class="mr-brand"><div class="mr-mark">F</div><div><h1>FOZAN PRINTING — Monthly Report</h1><div class="mr-sub" id="mrBranchLabel">Management Dashboard • Monthly Performance</div></div></div>
+   <div class="mr-tools">
+    <div class="mr-filter-field"><label class="mr-muted" for="mrBranchFilter">Report Branch</label>
+     <select id="mrBranchFilter" onchange="changeFullReportBranch(this.value)">
+      <option value="all">Combined Branches</option>
+      <option value="1">PWD Head Office</option>
+      <option value="2">Bahria Enclave</option>
+     </select>
+    </div>
+    <div class="mr-filter-field"><label class="mr-muted" for="mrMonth">Report Month</label><input type="month" id="mrMonth" onchange="changeFullReportMonth(this.value)"></div>
+    <div class="mr-date-range" role="group" aria-label="Custom report date range">
+     <div class="mr-filter-field"><label class="mr-muted" for="mrFromDate">From Date</label><div class="mr-date-input-wrap"><input type="date" id="mrFromDate"><button type="button" class="mr-calendar-btn" aria-label="Open From Date calendar" title="Open calendar" onclick="openReportDatePicker('mrFromDate')">▦</button></div></div>
+     <div class="mr-filter-field"><label class="mr-muted" for="mrToDate">To Date</label><div class="mr-date-input-wrap"><input type="date" id="mrToDate"><button type="button" class="mr-calendar-btn" aria-label="Open To Date calendar" title="Open calendar" onclick="openReportDatePicker('mrToDate')">▦</button></div></div>
+     <button type="button" class="mr-range-apply" onclick="applyFullReportDateRange()">Check Dates</button>
+     <button type="button" class="mr-close mr-range-clear" onclick="clearFullReportDateRange()">Clear Dates</button>
+    </div>
+    <button type="button" onclick="window.print()">Print Report</button>
+    <button type="button" class="mr-close" onclick="closeFullMonthlyReport()">✕ Close</button>
+   </div>
+  </div>
+  <div class="mr-section-head"><h2 id="mrTitle">Monthly Overview</h2><span class="mr-muted">Live figures • Selected branch</span></div>
+  <div class="mr-grid">
+   <div class="mr-card"><small>Total Cash Received</small><strong id="mrCash" class="mr-accent">Rs. 0</strong></div>
+   <div class="mr-card"><small>Online Received</small><strong id="mrOnline">Rs. 0</strong></div>
+   <div class="mr-card"><small>Credit Sales / Due</small><strong id="mrCredit">Rs. 0</strong></div>
+   <div class="mr-card"><small>Total Expenses</small><strong id="mrExpenses">Rs. 0</strong></div>
+   <div class="mr-card"><small>Cash in Hand After Expense</small><strong id="mrCashHand" class="mr-accent">Rs. 0</strong></div>
+   <div class="mr-card"><small>Cash + Online</small><strong id="mrCashOnline">Rs. 0</strong></div>
+   <div class="mr-card"><small>Advance Received</small><strong id="mrAdvance">Rs. 0</strong></div>
+   <div class="mr-card"><small>Balance Payments</small><strong id="mrBalance">Rs. 0</strong></div>
+  </div>
+  <div class="mr-middle">
+   <div class="mr-card"><h3>Payment &amp; Expense Breakdown</h3><div id="mrBreakdown"></div></div>
+   <div class="mr-card"><h3>Monthly Performance</h3><div class="mr-stat-line"><span>Sales Entries</span><b id="mrSalesCount">0</b></div><div class="mr-stat-line"><span>Expense Entries</span><b id="mrExpenseCount">0</b></div><div class="mr-stat-line"><span>Average Cash per Sale</span><b id="mrAverage">Rs. 0</b></div><div class="mr-stat-line"><span>Branch</span><b id="mrBranch">Head Office</b></div></div>
+  </div>
+  <div class="mr-card mr-taken-summary"><div class="mr-section-head"><h3>Expenses — Taken By</h3><span class="mr-muted">Who received / took the amount</span></div><div class="mr-taken-grid"><div><small>Bykia &amp; Indrive</small><strong id="mrTakenBykiaIndrive">Rs. 0</strong></div><div class="mr-taken-rahij"><small>Rahij</small><strong id="mrTakenRahij">Rs. 0</strong></div><div class="mr-taken-fozan"><small>Fozan</small><strong id="mrTakenFozan">Rs. 0</strong></div><div><small>Other / Not Assigned</small><strong id="mrTakenOther">Rs. 0</strong></div></div></div>
+  <div class="mr-two">
+   <div class="mr-card"><div class="mr-section-head"><h3>Sales Activity</h3><span class="mr-muted">Selected month</span></div><div class="mr-table-wrap" id="mrSalesTable"></div></div>
+   <div class="mr-card"><div class="mr-section-head"><h3>Expense Details</h3><span class="mr-muted">Selected month</span></div><div class="mr-table-wrap" id="mrExpenseTable"></div></div>
+  </div>
+ </div>
+</div>
+
+
+<div class="modal" id="receivePaymentModal" aria-modal="true" role="dialog" onclick="if(event.target===this)closeReceivePayment()">
+  <div class="box fozan-receive-box">
+    <div class="fozan-receive-head fp-receive-titlebar">
+      <div class="fp-receive-brand">
+        <span class="fp-receive-brand-mark">F</span>
+        <span class="fp-receive-brand-name"><strong>FOZAN</strong><small>Printing Press</small></span>
+        <i></i>
+        <span class="fp-receive-heading-icon" aria-hidden="true">▤</span>
+        <span class="fp-receive-heading-copy"><strong>Receive Customer Payment</strong><small>Collect outstanding payment / credit balance</small></span>
+      </div>
+      <button type="button" class="fozan-receive-close fp-receive-window-close" aria-label="Close" title="Close" onclick="closeReceivePayment()">×</button>
+    </div>
+    <div class="fozan-receive-body">
+      <div class="fozan-payment-note"><span class="fozan-payment-note-icon">✓</span><span><strong>Payment adjustment</strong><small>The received amount will be deducted from the outstanding balance only — it will not be added to the original bill.</small></span></div>
+      <div class="fozan-receive-grid">
+        <div class="sale-field fozan-receive-wide">
+          <label for="receiveCustomer">Customer Name</label>
+          <div class="receive-customer-search-wrap"><input id="receiveCustomerSearch" type="text" autocomplete="off" placeholder="Type customer name to search..." oninput="filterReceiveCustomerOptions()" onfocus="filterReceiveCustomerOptions()" onkeydown="receiveCustomerSearchKeydown(event)"/><div id="receiveCustomerSearchList" class="receive-customer-search-list" role="listbox"></div><select id="receiveCustomer" onchange="updateReceivePaymentDue()" aria-hidden="true" tabindex="-1" style="display:none"><option value="">Select customer with outstanding balance</option></select></div>
+        </div>
+        <div class="sale-field"><label for="receiveBranch">Branch</label><input id="receiveBranch" type="text" readonly></div>
+        <div class="sale-field"><label for="receiveOutstanding">Total Outstanding (Rs.)</label><input id="receiveOutstanding" type="text" readonly value="0.00"></div>
+        <div class="sale-field"><label for="receiveAmount">Amount Received (Rs.)</label><input id="receiveAmount" type="number" min="0.01" step="0.01" placeholder="Enter received amount" oninput="validateReceiveAmount()"></div>
+        <div class="sale-field"><label for="receiveMode">Payment Mode</label><select id="receiveMode"><option value="cash">Cash</option><option value="online">Online / Bank / Easypaisa / JazzCash</option></select></div>
+        <div class="sale-field"><label for="receiveDate">Date</label><input id="receiveDate" type="date"></div>
         <div class="sale-field"><label for="receiveTime">Time</label><input id="receiveTime" type="time" step="1"></div>
         <div class="sale-field fozan-receive-wide"><label for="receiveNote">Remarks (Optional)</label><input id="receiveNote" type="text" placeholder="e.g. Part payment against previous bills"></div>
       </div>
@@ -115,7 +333,7 @@
       </div>
     </div>
     <div id="billContent" class="bill-paper"></div>
-    <div class="bill-modal-actions"><button class="muted" type="button" onclick="fozanPrintBill()">⎙ Print Document</button><button class="primary" type="button" onclick="fozanSaveBillPDF()">↓ Save Document</button></div>
+    <div class="bill-modal-actions"><button class="bill-share-btn" id="shareBillButton" type="button" onclick="fozanShareBill()">🟢 Share Invoice</button><button class="muted" type="button" onclick="fozanPrintBill()">⎙ Print Document</button><button class="primary" type="button" onclick="fozanSaveBillPDF()">↓ Save Document</button></div>
   </div>
 </div>
 
@@ -780,221 +998,3 @@ async function manualCloudRefresh(button){
     if(dateEl && keepDate)dateEl.value=keepDate;
     if(monthEl && keepMonth)monthEl.value=keepMonth;
     if(keepBranch)activeBranch=keepBranch;
-    summaryMode=keepMode;
-    renderDateHistory();
-    renderDashboard();
-    renderSales();
-    renderManagedCustomers();
-    renderInvoiceRegister();
-    if(typeof refreshSavedInvoiceCustomerOptions==='function')refreshSavedInvoiceCustomerOptions();
-    refreshManagementMenuCounts();
-    cloudStatus('Cloud refreshed successfully • latest data loaded',true);
-    return true;
-  }catch(error){
-    console.error('Manual cloud refresh failed:',error);
-    cloudStatus('Cloud refresh failed • existing local data kept');
-    return false;
-  }finally{
-    fozanManualCloudRefreshBusy=false;
-    if(button){
-      button.disabled=false;
-      button.classList.remove('is-loading');
-      button.removeAttribute('aria-busy');
-      button.innerHTML=originalHtml;
-    }
-  }
-}
-
-function stopFozanRealtime(){
-  if(fozanRealtimeTimer){clearTimeout(fozanRealtimeTimer);fozanRealtimeTimer=null;}
-  if(fozanRealtimePollTimer){clearInterval(fozanRealtimePollTimer);fozanRealtimePollTimer=null;}
-  if(fozanRealtimeChannel && supabaseClient){
-    try{supabaseClient.removeChannel(fozanRealtimeChannel);}catch(e){console.warn('Realtime channel close:',e);}
-  }
-  fozanRealtimeChannel=null;
-  fozanRealtimeRefreshPending=false;
-}
-function startFozanRealtime(){
-  if(CLOUD_READ_ONLY || !CLOUD_ENABLED || !supabaseClient || !currentUserRole)return;
-  // Realtime is the primary instant-update path. This lightweight polling
-  // fallback keeps both PCs current if a browser/network misses a Realtime event.
-  if(!fozanRealtimePollTimer){
-    fozanRealtimePollTimer=setInterval(()=>{
-      if(document.visibilityState==='visible')scheduleFozanRealtimeRefresh();
-    },12000);
-  }
-  if(fozanRealtimeChannel)return;
-  let channel=supabaseClient.channel('fozan-live-sync-'+(currentUserKey||'user'));
-  // Subscribe to every branch's changes. The UI still applies its existing
-  // branch filters; this ensures other PCs receive the cloud refresh event too.
-  const salesConfig={event:'*',schema:'public',table:'fozan_sales'};
-  const expensesConfig={event:'*',schema:'public',table:'fozan_expenses'};
-  const itemsConfig={event:'*',schema:'public',table:'fozan_items'};
-  const sharedConfig={event:'*',schema:'public',table:'fozan_shared_records'};
-  const onRemoteChange=()=>scheduleFozanRealtimeRefresh();
-  channel=channel
-    .on('postgres_changes',salesConfig,onRemoteChange)
-    .on('postgres_changes',expensesConfig,onRemoteChange)
-    .on('postgres_changes',itemsConfig,onRemoteChange)
-    .on('postgres_changes',sharedConfig,onRemoteChange)
-    .subscribe((status)=>{
-      if(status==='SUBSCRIBED') cloudStatus('Live sync connected • changes appear automatically',true);
-      else if(status==='CHANNEL_ERROR' || status==='TIMED_OUT') cloudStatus('Live sync reconnecting — use Refresh Cloud if needed');
-    });
-  fozanRealtimeChannel=channel;
-}
-function scheduleFozanRealtimeRefresh(){
-  if(fozanRealtimeTimer)clearTimeout(fozanRealtimeTimer);
-  // Debounce bursts (for example, several rows saved together) into one refresh.
-  fozanRealtimeTimer=setTimeout(()=>{fozanRealtimeTimer=null;refreshFozanFromRealtime();},450);
-}
-async function refreshFozanFromRealtime(){
-  if(fozanRealtimeRefreshBusy){fozanRealtimeRefreshPending=true;return;}
-  if(!currentUserRole)return;
-  fozanRealtimeRefreshBusy=true;
-  const dateEl=document.getElementById('summaryDate');
-  const monthEl=document.getElementById('summaryMonth');
-  const keepDate=dateEl?dateEl.value:'';
-  const keepMonth=monthEl?monthEl.value:'';
-  const keepMode=summaryMode;
-  try{
-    const loaded=await cloudLoad();
-    if(loaded){
-      // Keep the user's selected date/month instead of jumping back to today.
-      if(dateEl && keepDate)dateEl.value=keepDate;
-      if(monthEl && keepMonth)monthEl.value=keepMonth;
-      summaryMode=keepMode;
-      renderDateHistory();renderDashboard();renderSales();
-      if(fozanRealtimeChannel)cloudStatus('Live sync connected • latest changes received',true);
-    }
-  }finally{
-    fozanRealtimeRefreshBusy=false;
-    if(fozanRealtimeRefreshPending){
-      fozanRealtimeRefreshPending=false;
-      scheduleFozanRealtimeRefresh();
-    }
-  }
-}
-
-function persist(){
-  localStorage.setItem(KEY,JSON.stringify(data));
-  const s=document.getElementById('saveStatus');
-  if(s && !CLOUD_ENABLED) s.textContent='✓ Auto-saved locally: '+new Date().toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'});
-  if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED) cloudSyncData();
-}
-function nowLocal(){
-  const d=new Date(), pad=n=>String(n).padStart(2,'0');
-  return {date:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,
-          time:`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
-}
-function cleanDescription(value){
-  return String(value ?? '')
-    .replace(/\\s*\\[\\[?\\s*FOZAN_PAYMENT_META[\\s\\S]*?\\]\\]?\\s*/gi, ' ')
-    .replace(/\\s*\\[FOZAN_PAYMENT_META[^\\]]*\\]\\s*/gi, ' ')
-    .replace(/\\s{2,}/g, ' ')
-    .trim();
-}
-function money(n){
-  const value=Number(n||0);
-  const whole=Math.abs(value-Math.round(value))<0.000001;
-  // Show whole rupee amounts without unnecessary .00; preserve paisa when present.
-  return 'Rs. '+value.toLocaleString('en-PK',{
-    useGrouping:false,
-    minimumFractionDigits:whole?0:2,
-    maximumFractionDigits:2
-  });
-}
-function paymentCell(label, amount, color, showZero=false){
-  const n=Number(amount||0);
-  return (n>0 || showZero) ? `<div class="pay-cell"><span class="pay-tag" style="color:${color||'#687785'}">${label}</span><span class="pay-amount">${money(n)}</span></div>` : '-';
-}
-function getSummaryDate(){
-  const el=document.getElementById('summaryDate');
-  return el && el.value ? el.value : nowLocal().date;
-}
-
-function monthKey(date){
-  return String(date||'').slice(0,7);
-}
-function monthLabel(month){
-  if(!month)return '';
-  const [y,m]=month.split('-').map(Number);
-  return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'});
-}
-function getSummaryMonth(){
-  const el=document.getElementById('summaryMonth');
-  return el && el.value ? el.value : monthKey(getSummaryDate());
-}
-
-function currentMonthKey(){
-  return monthKey(nowLocal().date);
-}
-
-function clearSearch(){
-  const el=document.getElementById('search');
-  if(el) el.value='';
-  renderSales();
-}
-
-function isCredit(x){
-  return x && x.type==='credit';
-}
-function isBalancePayment(x){
-  if(!x)return false;
-  // V2.8.165: recognize legacy PR receipts even when saved with cash/online type.
-  const desc=String(x.desc||x.description||'').trim();
-  const legacyReceipt=x.receipt_kind==='customer_balance_receipt' ||
-    /^Customer Balance Payment\s*\|\s*Receipt\s+PR-/i.test(desc);
-  return String(x.type||'').startsWith('balance_payment') ||
-    x.type==='credit_balance_received' || legacyReceipt;
-}
-// Treat saved customer-payment receipts as receipt ledger rows even if an older
-// record has an inconsistent type value. They must never be labelled UNPAID or
-// show an outstanding amount of their own.
-function isCustomerBalanceReceiptRow(x){
-  return !!x && (isBalancePayment(x) || x.receipt_kind==='customer_balance_receipt' ||
-    /^Customer Balance Payment\s*\|\s*Receipt\s+PR-/i.test(String(x.desc||x.description||'')));
-}
-function balanceMethod(x){
-  return String(x?.type||'').endsWith('_online') ||
-    (x?.balance_method||x?.advance_method||x?.payment_method)==='online' ? 'online' : 'cash';
-}
-// Admin-created daily-sale marker is stored in the existing cloud-synced
-// balance_entry_mode field, so it survives sync without requiring a DB migration.
-function hasSaleModeFlag(x,flag){
-  return String(x?.balance_entry_mode||'').split('|').includes(flag);
-}
-function isAdminReceivedRecord(x){
-  // Count only records explicitly created in the Admin panel.
-  // Never infer Admin ownership from a receipt description/number or generic role field.
-  return !!x && (
-    hasSaleModeFlag(x,'admin_created') ||
-    String(x.type||'').startsWith('balance_payment_admin_')
-  );
-}
-function adminDailySaleReceivedAmount(x){
-  if(!x)return 0;
-  if(isBalancePayment(x))return Math.max(0,Number(x.amount||0));
-  if(x.type==='credit')return Math.max(0,Number(x.advance_payment||0));
-  if(x.type==='cash'||x.type==='online'){
-    if(hasSaleModeFlag(x,'paid_plus_due') || x.balance_entry_mode==='paid_plus_due')return Math.max(0,Number(x.advance_payment||0));
-    return (Number(x.advance_payment||0)>0 || Number(x.balance_payment||0)>0)
-      ? Math.max(0,Number(x.advance_payment||0))
-      : Math.max(0,Number(x.amount||0));
-  }
-  if(x.type==='cash_received' || x.type==='online_received' || x.type==='total_payment')
-    return Math.max(0,Number(x.amount||0));
-  return 0;
-}
-function adminDailySaleReceivedMethod(x){
-  if(isBalancePayment(x))return balanceMethod(x);
-  if(x?.type==='online'||x?.type==='online_received')return 'online';
-  if(x?.type==='cash'||x?.type==='cash_received')return 'cash';
-  return (x?.advance_method||x?.payment_method)==='online'?'online':'cash';
-}
-
-function searchText(x){
-  return [
-    x.customer || '',
-    x.mobile || '',
-    x.desc || '',

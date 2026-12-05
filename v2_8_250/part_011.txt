@@ -1,3 +1,240 @@
+function previewStaffSalary(){
+  const salary=Math.max(0,Number(document.getElementById('staffSalary')?.value||0));
+  const leave=Math.max(0,Number(document.getElementById('staffLeaveDays')?.value||0));
+  const baseAdvance=Math.max(0,Number(document.getElementById('staffAdvance')?.value||0));
+  const editId=document.getElementById('staffEditId')?.value||'';
+  const editingStaff=editId?data.staff.find(x=>String(x.id)===String(editId)):null;
+  const linkedAdvance=editingStaff?linkedStaffExpenseTotals(editingStaff,payrollMonthValue()).advance:0;
+  const advance=baseAdvance+linkedAdvance;
+  const paid=Math.max(0,Number(document.getElementById('staffPaid')?.value||0));
+  const days=payrollDaysInMonth(payrollMonthValue());
+  const deduction=Math.min(salary,(salary/days)*leave);
+  const net=Math.max(0,salary-deduction);
+  const due=Math.max(0,net-advance-paid);
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=payrollMoney(value);};
+  set('staffPreviewDeduction',deduction);set('staffPreviewNet',net);
+  set('staffPreviewAdvance',advance);set('staffPreviewPaid',paid);set('staffPreviewDue',due);
+}
+async function addStaffAdvanceEntry(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  if(previewMode)return alert('Preview mode is read-only.');
+  const editId=document.getElementById('staffEditId')?.value||'';
+  const staff=data.staff.find(x=>String(x.id)===String(editId));
+  if(!staff)return alert('Please save the staff record first, then add an advance so the receiver can be recorded correctly.');
+  const amount=Number(await window.fozanPrompt('Enter advance salary amount (Rs.):',''));
+  if(!Number.isFinite(amount)||amount<=0)return;
+  const receiver=await window.fozanPrompt('Advance kis staff member ne liya? (Receiver full name):',staff.name||'');
+  if(receiver===null)return;
+  const receiverName=receiver.trim();
+  if(!receiverName)return alert('Please enter the name of the person who received the advance.');
+  const now=nowLocal();
+  const month=payrollMonthValue();
+  const date=month===now.date.slice(0,7)?now.date:(month+'-01');
+  data.expenses.push({
+    id:uid(),branch_id:String(staff.branch_id||'1'),amount,
+    desc:'Staff Advance — '+(staff.name||'Staff'),
+    taken_by:receiverName,date,time:now.time,
+    staff_id:String(staff.id),staff_pay_type:'advance'
+  });
+  persist();
+  previewStaffSalary();
+  renderStaffPayroll();
+  renderDashboard();
+  renderSales();
+  alert('Advance saved with receiver name: '+receiverName);
+}
+async function addStaffLeaveEntry(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  if(previewMode)return alert('Preview mode is read-only.');
+  const days=Number(await window.fozanPrompt('Enter leave days to add (e.g. 1 or 0.5):',''));
+  if(!Number.isFinite(days)||days<=0)return;
+  const month=payrollMonthValue(),max=payrollDaysInMonth(month);
+  const editId=document.getElementById('staffEditId')?.value||'';
+  const nameEl=document.getElementById('staffName');
+  const branchEl=document.getElementById('staffBranch');
+  let staff=editId?data.staff.find(x=>String(x.id)===String(editId)):null;
+  if(!staff){
+    const typedName=(nameEl?.value||'').trim().toLocaleLowerCase();
+    const branch=String(branchEl?.value||'1');
+    let matches=typedName?data.staff.filter(x=>(x.name||'').trim().toLocaleLowerCase()===typedName&&String(x.branch_id||'1')===branch):[];
+    if(matches.length===1)staff=matches[0];
+    else if(matches.length>1)return alert('Is naam ke aik se zyada staff records hain. Monthly Salary Sheet se sahi staff ka Edit button khol kar Leave Entry add karein.');
+    else if(!typedName&&data.staff.length){
+      const branchStaff=data.staff.filter(x=>String(x.branch_id||'1')===branch);
+      const defaultStaff=branchStaff.length===1?branchStaff[0]:null;
+      const choices=branchStaff.map(x=>x.name).join(', ');
+      const pickedName=await window.fozanPrompt('Staff ka poora naam likhein jinki leave add karni hai.\nAvailable: '+choices,defaultStaff?.name||'');
+      if(pickedName===null)return;
+      const cleanName=pickedName.trim().toLocaleLowerCase();
+      const matchesByName=branchStaff.filter(x=>(x.name||'').trim().toLocaleLowerCase()===cleanName);
+      if(matchesByName.length===1)staff=matchesByName[0];
+      else if(matchesByName.length>1)return alert('Is naam ke multiple staff records hain. Monthly Salary Sheet se sahi staff ka Edit button kholein.');
+      else return alert('Is branch mein is naam ka staff record nahi mila.');
+    }
+  }
+  const el=document.getElementById('staffLeaveDays');
+  if(!staff){
+    if(nameEl?.value.trim())return alert('Is naam aur branch ka staff record nahi mila. Pehle Monthly Salary Sheet mein mojood staff ka Edit kholein. Naya duplicate staff create nahi kiya gaya.');
+    return alert('Pehle existing staff select karein ya Monthly Salary Sheet mein us staff ka Edit kholein.');
+  }
+  const current=Math.max(0,Number(staff.leave_by_month?.[month]||0));
+  const total=Math.round((current+days)*100)/100;
+  if(total>max)return alert('Leave days cannot exceed '+max+' days for this month.');
+  staff.leave_by_month=staff.leave_by_month||{};
+  staff.leave_by_month[month]=total;
+  persist();
+  editStaff(staff.id);
+  renderStaffPayroll();
+  previewStaffSalary();
+  alert(days+' leave day(s) added for '+staff.name+'. Monthly total: '+total+' day(s).');
+}
+async function addStaffCustomField(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  const label=await window.fozanPrompt('New column name (e.g. CNIC, Mobile, Joining Date, Bonus, Remarks):','');
+  if(label===null)return;
+  const clean=label.trim();
+  if(!clean)return alert('Please enter a column name.');
+  const key=clean.replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,40)||('Field_'+Date.now());
+  const container=document.getElementById('staffCustomFields');
+  if(!container)return;
+  if([...container.querySelectorAll('[data-custom-key]')].some(el=>el.dataset.customKey.toLowerCase()===key.toLowerCase()))return alert('This column already exists in the form.');
+  const wrap=document.createElement('label');
+  wrap.innerHTML=`${esc(clean)}<input class="staff-custom-value" data-custom-key="${esc(key)}" placeholder="${esc(clean)}">`;
+  container.appendChild(wrap);
+}
+function resetStaffForm(){
+  const saveBtn=document.getElementById('staffSaveUpdateBtn');if(saveBtn)saveBtn.textContent='＋ Save Staff';
+  ['staffEditId','staffName','staffDesignation','staffSalary'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  const leave=document.getElementById('staffLeaveDays');if(leave)leave.value='0';
+  const paid=document.getElementById('staffPaid');if(paid)paid.value='0';
+  const advance=document.getElementById('staffAdvance');if(advance)advance.value='0';
+  const branch=document.getElementById('staffBranch');if(branch)branch.value='1';
+  const custom=document.getElementById('staffCustomFields');if(custom)custom.innerHTML='';
+  previewStaffSalary();
+}
+const FOZAN_STAFF_IDB_NAME='fozan_staff_backup_v1';
+const FOZAN_STAFF_IDB_STORE='staff_records';
+function openFozanStaffDB(){
+  return new Promise((resolve,reject)=>{
+    if(!window.indexedDB)return reject(new Error('IndexedDB is not supported in this browser.'));
+    const req=indexedDB.open(FOZAN_STAFF_IDB_NAME,1);
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(FOZAN_STAFF_IDB_STORE))db.createObjectStore(FOZAN_STAFF_IDB_STORE,{keyPath:'id'});};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Could not open staff backup storage.'));
+  });
+}
+async function saveStaffBackupIndexedDB(){
+  const db=await openFozanStaffDB();
+  try{await new Promise((resolve,reject)=>{const tx=db.transaction(FOZAN_STAFF_IDB_STORE,'readwrite'),store=tx.objectStore(FOZAN_STAFF_IDB_STORE);(data.staff||[]).forEach(row=>store.put(JSON.parse(JSON.stringify(row))));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Staff backup write failed.'));tx.onabort=()=>reject(tx.error||new Error('Staff backup write aborted.'));});}
+  finally{db.close();}
+}
+async function deleteStaffBackupIndexedDB(id){
+  try{const db=await openFozanStaffDB();await new Promise((resolve,reject)=>{const tx=db.transaction(FOZAN_STAFF_IDB_STORE,'readwrite');tx.objectStore(FOZAN_STAFF_IDB_STORE).delete(String(id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}catch(error){console.warn('Could not remove staff from IndexedDB backup:',error);}
+  try{const key='fozan_staff_backup_compact_v2';const rows=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify((Array.isArray(rows)?rows:[]).filter(x=>String(x.id)!==String(id))));}catch(error){console.warn('Could not remove staff from compact backup:',error);}
+}
+async function restoreStaffBackupIndexedDB(){
+  let restored=[];
+  try{
+    const db=await openFozanStaffDB();
+    restored=await new Promise((resolve,reject)=>{const tx=db.transaction(FOZAN_STAFF_IDB_STORE,'readonly'),req=tx.objectStore(FOZAN_STAFF_IDB_STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});db.close();
+  }catch(error){console.warn('IndexedDB staff restore skipped:',error);}
+  try{
+    const compact=JSON.parse(localStorage.getItem('fozan_staff_backup_compact_v2')||'[]');
+    if(Array.isArray(compact))restored=[...restored,...compact];
+  }catch(error){console.warn('Compact staff restore skipped:',error);}
+  if(restored.length){
+    const byId=new Map((data.staff||[]).map(x=>[String(x.id),x]));
+    restored.forEach(x=>{if(x&&x.id)byId.set(String(x.id),x);});
+    data.staff=[...byId.values()];
+    try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){console.warn('Could not update main cache from staff backup:',e);}
+    renderStaffPayroll();populateExpenseStaffOptions();
+  }
+  return restored.length;
+}
+
+function saveStaff(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  if(previewMode)return alert('Preview mode is read-only.');
+  if(!data || typeof data!=='object')return alert('Software data is not ready. Please refresh and try again.');
+  if(!Array.isArray(data.staff))data.staff=[];
+  const name=document.getElementById('staffName').value.trim();
+  const designation=document.getElementById('staffDesignation').value.trim();
+  const branch_id=document.getElementById('staffBranch').value;
+  const monthly_salary=Number(document.getElementById('staffSalary').value);
+  const leaveDays=Number(document.getElementById('staffLeaveDays').value||0);
+  const paid=Number(document.getElementById('staffPaid').value||0);
+  const advance=Number(document.getElementById('staffAdvance').value||0);
+  const month=payrollMonthValue();
+  if(!name)return alert('Please enter staff name.');
+  if(!Number.isFinite(monthly_salary)||monthly_salary<0)return alert('Enter a valid monthly salary.');
+  if(!Number.isFinite(leaveDays)||leaveDays<0||leaveDays>payrollDaysInMonth(month))return alert('Leave days must be within the days of selected month.');
+  if(!Number.isFinite(paid)||paid<0||!Number.isFinite(advance)||advance<0)return alert('Enter valid paid and advance salary amounts.');
+  const custom_fields={};
+  document.querySelectorAll('#staffCustomFields .staff-custom-value').forEach(el=>{const k=el.dataset.customKey;if(k)custom_fields[k]=el.value.trim();});
+  const id=document.getElementById('staffEditId').value;
+  const record={name,designation,branch_id,monthly_salary};
+  if(id){
+    const staff=data.staff.find(x=>String(x.id)===String(id));
+    if(!staff)return alert('Staff record not found.');
+    Object.assign(staff,record);
+    staff.leave_by_month=staff.leave_by_month||{};
+    staff.paid_by_month=staff.paid_by_month||{};
+    staff.advance_by_month=staff.advance_by_month||{};
+    staff.custom_fields={...(staff.custom_fields||{}),...custom_fields};
+    staff.custom_fields._salary_by_month={...(staff.custom_fields._salary_by_month||{}),[month]:monthly_salary};
+    staff.leave_by_month[month]=leaveDays;
+    staff.paid_by_month[month]=paid;
+    staff.advance_by_month[month]=advance;
+  }else{
+    // Prevent accidental duplicate staff rows: reuse the existing record with
+    // the same normalized name and branch, preserving all month-wise history.
+    const normalizedName=name.trim().replace(/\s+/g,' ').toLocaleLowerCase();
+    const matches=data.staff.filter(x=>(x.name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()===normalizedName&&String(x.branch_id||'1')===String(branch_id));
+    if(matches.length>1)return alert('Is naam aur branch ke multiple staff records mojood hain. Duplicate banane ke bajaye sahi existing staff ka Edit button use karein.');
+    if(matches.length===1){
+      const existing=matches[0];
+      // A leave-only form submission must not blank the existing salary or
+      // overwrite previously recorded month totals with untouched zero fields.
+      existing.name=name;
+      if(designation)existing.designation=designation;
+      if(monthly_salary>0)existing.monthly_salary=monthly_salary;
+      existing.branch_id=branch_id;
+      existing.leave_by_month=existing.leave_by_month||{};
+      existing.paid_by_month=existing.paid_by_month||{};
+      existing.advance_by_month=existing.advance_by_month||{};
+      existing.custom_fields={...(existing.custom_fields||{}),...custom_fields};
+      existing.custom_fields._salary_by_month={...(existing.custom_fields._salary_by_month||{}),[month]:monthly_salary};
+      if(leaveDays>0||!Object.prototype.hasOwnProperty.call(existing.leave_by_month,month))existing.leave_by_month[month]=leaveDays;
+      if(paid>0||!Object.prototype.hasOwnProperty.call(existing.paid_by_month,month))existing.paid_by_month[month]=paid;
+      if(advance>0||!Object.prototype.hasOwnProperty.call(existing.advance_by_month,month))existing.advance_by_month[month]=advance;
+    }else{
+      data.staff.push({id:uid(),...record,leave_by_month:{[month]:leaveDays},paid_by_month:{[month]:paid},advance_by_month:{[month]:advance},custom_fields:{...custom_fields,_salary_by_month:{[month]:monthly_salary}}});
+    }
+  }
+  try{
+    persist();
+  }catch(saveError){
+    console.error('Staff local/cloud save error:',saveError);
+    saveStaffBackupIndexedDB().catch(error=>console.warn('Staff backup save failed:',error));
+    renderStaffPayroll();
+    populateExpenseStaffOptions();
+    alert('Employee record was added to the current session, but the main save failed. Please check browser storage / cloud connection before closing this window.');
+    return;
+  }
+  saveStaffBackupIndexedDB().catch(error=>console.warn("Staff backup save failed:",error));
+  resetStaffForm();
+  /* Keep the saved employee visible in the name field and refresh the expense staff list. */
+  const savedName=document.getElementById('staffName');if(savedName)savedName.value=name;
+  populateExpenseStaffOptions();
+  renderStaffPayroll();
+}
+function editStaff(id){
+  const saveBtn=document.getElementById('staffSaveUpdateBtn');if(saveBtn)saveBtn.textContent='✓ Update Staff';
+  if(currentUserRole!=='admin')return;
+  const x=data.staff.find(v=>String(v.id)===String(id));if(!x)return;
+  const month=payrollMonthValue();
+  // Open the staff editor modal first; previously Edit only populated hidden fields,
+  // so users could not reach the form to add leave or save changes.
+  showSavedEmployeesWindow();
   document.getElementById('staffEditId').value=x.id;
   document.getElementById('staffName').value=x.name||'';
   document.getElementById('staffDesignation').value=x.designation||'';
@@ -721,280 +958,43 @@ body.invoices-register-fullscreen #side-invoices .invoice-register-panel{
 
 
 
-</body></html>`);
-  doc.close();
 
-  const startPrint=()=>{
-    printWindow.focus();
-    printWindow.print();
-  };
-  if(doc.readyState==='complete')setTimeout(startPrint,350);
-  else printWindow.addEventListener('load',()=>setTimeout(startPrint,350),{once:true});
+<style id="fozan-v2-8-242-reference-dashboard-design">
+/* V2.8.244 — Reference-matched Receive Customer Payment dashboard. CSS/layout only. */
+#receivePaymentModal{padding:10px!important}
+#receivePaymentModal .fozan-receive-box{
+ width:min(1380px,98vw)!important;max-height:96vh!important;overflow:hidden!important;
+ border:1px solid #d4dce8!important;border-radius:22px!important;background:#fff!important;
+ box-shadow:0 24px 80px rgba(9,18,32,.34)!important;display:flex!important;flex-direction:column!important
 }
-function ensureManagementBackButtons(){
-  document.querySelectorAll('.side-view').forEach(section=>{
-    // Monthly Credit & Balance uses its own window controls, not a dashboard button.
-    if(section.id==='side-wedding-cards'){
-      section.querySelectorAll('.management-back-btn, .wedding-window-toolbar').forEach(btn=>btn.remove());
-      section.classList.remove('wedding-window-minimized');
-      return;
-    }
-    if(section.id==='side-credit'){
-      section.querySelectorAll('.management-back-btn').forEach(btn=>btn.remove());
-      section.querySelector('.monthly-dues-head')?.classList.remove('management-header-with-back');
-      return;
-    }
-    if(section.id==='side-expenses'){
-      section.querySelectorAll('.management-back-btn, .payroll-back-btn').forEach(btn=>btn.remove());
-      section.querySelector('.expenses-window-head')?.classList.remove('management-header-with-back');
-      return;
-    }
-    if(section.id==='side-overdue'){
-      section.querySelectorAll('.management-back-btn, .invoice-register-back, .payroll-back-btn').forEach(btn=>btn.remove());
-      section.querySelector('.outstanding-window-head')?.classList.remove('management-header-with-back');
-      return;
-    }
-    if(section.id==='side-invoices'){
-      section.querySelectorAll('.management-back-btn, .invoice-register-back').forEach(btn=>btn.remove());
-      section.querySelector('.invoice-register-heading')?.classList.remove('management-header-with-back');
-      return;
-    }
-    if(section.id==='side-quotes'){
-      section.querySelectorAll('.management-back-btn, .invoice-register-back').forEach(btn=>btn.remove());
-      section.querySelector('.quote-window-head')?.classList.remove('management-header-with-back');
-      return;
-    }
-    if(section.id==='side-customers'){
-      section.querySelectorAll('.management-back-btn, .invoice-register-back').forEach(btn=>btn.remove());
-      return;
-    }
-    if(section.id==='side-items'){
-      section.querySelectorAll('.management-back-btn, .invoice-register-back').forEach(btn=>btn.remove());
-      return;
-    }
-    // Keep exactly one dashboard-return control in each management tab.
-    // Remove older tab-specific Back buttons that otherwise appeared beside it.
-    section.querySelectorAll('.invoice-register-back, .payroll-back-btn').forEach(oldBack=>oldBack.remove());
-    const existing=section.querySelectorAll('.management-back-btn');
-    if(existing.length){
-      existing.forEach((btn,index)=>{if(index>0)btn.remove();});
-      return;
-    }
-    const back=document.createElement('button');
-    back.type='button';back.className='management-back-btn';
-    back.textContent='← Back to Dashboard';
-    back.addEventListener('click',()=>closeManagementSection());
-    const panel=section.firstElementChild;
-    if(!panel){section.appendChild(back);return;}
-    const header=panel.querySelector(':scope > .monthly-dues-head, :scope > .report-heading, :scope > .sidebar-menu-head, :scope > .invoice-register-head, :scope > .page-heading');
-    if(header){
-      header.appendChild(back);
-      header.classList.add('management-header-with-back');
-    }else{
-      panel.insertBefore(back,panel.firstChild);
-    }
-  });
+#receivePaymentModal .fozan-receive-head{
+ flex:0 0 auto!important;min-height:94px!important;padding:15px 26px!important;
+ background:linear-gradient(112deg,#101722 0%,#202a38 68%,#f47a0b 68.1%,#e96500 100%)!important;
+ border-bottom:4px solid #ef7808!important
 }
-function minimizeCreditWindow(){
-  const section=document.getElementById('side-credit');
-  if(!section)return;
-  section.classList.toggle('credit-window-minimized');
+#receivePaymentModal .fp-receive-brand-mark{width:58px!important;height:58px!important;border-radius:15px!important;font-size:34px!important}
+#receivePaymentModal .fp-receive-brand-name strong{font-size:25px!important;letter-spacing:.2px!important}
+#receivePaymentModal .fp-receive-heading-icon{width:58px!important;height:58px!important;border-radius:15px!important;font-size:26px!important}
+#receivePaymentModal .fp-receive-heading-copy strong{font-size:25px!important;font-weight:900!important}
+#receivePaymentModal .fp-receive-heading-copy small{font-size:13px!important}
+#receivePaymentModal .fozan-receive-close{width:43px!important;height:43px!important;border-radius:50%!important;background:#182332!important;color:#fff!important;font-size:28px!important;border:2px solid #667487!important}
+#receivePaymentModal .fozan-receive-body{padding:15px 20px 0!important;overflow:auto!important;min-height:0!important}
+#receivePaymentModal .fozan-payment-note{
+ display:flex!important;align-items:center!important;min-height:60px!important;margin:0 0 16px!important;
+ padding:10px 18px!important;border:1px solid #ffd4a5!important;border-left:7px solid #f58220!important;
+ border-radius:12px!important;background:linear-gradient(90deg,#fff1e2,#fff8f1)!important
 }
-function toggleCreditWindowMaximize(){
-  const section=document.getElementById('side-credit');
-  const button=document.getElementById('creditWindowMaximize');
-  if(!section)return;
-  section.classList.remove('credit-window-minimized');
-  const maximized=section.classList.toggle('credit-window-maximized');
-  if(button){
-    button.textContent=maximized?'❐':'□';
-    button.title=maximized?'Restore':'Maximize';
-    button.setAttribute('aria-label',maximized?'Restore':'Maximize');
-  }
+#receivePaymentModal .fozan-payment-note-icon{width:40px!important;height:40px!important;display:grid!important;place-items:center!important;flex:0 0 40px!important;border-radius:50%!important;background:#f58220!important;color:#fff!important;font-size:23px!important;margin-right:13px!important}
+#receivePaymentModal .fozan-payment-note strong{font-size:15px!important;color:#182334!important}
+#receivePaymentModal .fozan-payment-note small{font-size:12px!important;color:#26364b!important}
+#receivePaymentModal .fp-receive-layout{
+ display:grid!important;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr)!important;
+ gap:15px!important;align-items:stretch!important
 }
-function closeCreditWindow(){
-  const section=document.getElementById('side-credit');
-  if(section)section.classList.remove('credit-window-minimized','credit-window-maximized');
-  const button=document.getElementById('creditWindowMaximize');
-  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
-  closeManagementSection();
+#receivePaymentModal .fp-receive-left{min-width:0!important;display:flex!important;flex-direction:column!important;gap:11px!important}
+#receivePaymentModal .fp-receive-right{min-width:0!important;display:flex!important}
+#receivePaymentModal .fozan-receive-grid{
+ display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px 12px!important;
+ padding:0!important;margin:0!important
 }
-
-/* Overall Credit & Balance window controls */
-function minimizeOutstandingWindow(){
-  const section=document.getElementById('side-overdue');
-  if(!section)return;
-  section.classList.remove('outstanding-window-maximized');
-  section.classList.toggle('outstanding-window-minimized');
-  const button=document.getElementById('outstandingWindowMaximize');
-  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
-}
-function toggleOutstandingWindowMaximize(){
-  const section=document.getElementById('side-overdue');
-  const button=document.getElementById('outstandingWindowMaximize');
-  if(!section)return;
-  section.classList.remove('outstanding-window-minimized');
-  const maximized=section.classList.toggle('outstanding-window-maximized');
-  if(button){button.textContent=maximized?'❐':'□';button.title=maximized?'Restore':'Maximize';button.setAttribute('aria-label',maximized?'Restore':'Maximize');}
-}
-function closeOutstandingWindow(){
-  const section=document.getElementById('side-overdue');
-  if(section)section.classList.remove('outstanding-window-minimized','outstanding-window-maximized');
-  const button=document.getElementById('outstandingWindowMaximize');
-  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
-  closeManagementSection();
-}
-
-/* Expenses & Staff Salary window controls */
-function resetExpensesWindow(){
-  const section=document.getElementById('side-expenses');
-  if(section)section.classList.remove('expenses-window-minimized','expenses-window-maximized');
-  const button=document.getElementById('expensesWindowMaximize');
-  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
-}
-function minimizeExpensesWindow(){
-  const section=document.getElementById('side-expenses');
-  if(!section)return;
-  section.classList.remove('expenses-window-maximized');
-  section.classList.toggle('expenses-window-minimized');
-  const button=document.getElementById('expensesWindowMaximize');
-  if(button){button.textContent='□';button.title='Maximize';button.setAttribute('aria-label','Maximize');}
-}
-function toggleExpensesWindowMaximize(){
-  const section=document.getElementById('side-expenses');
-  const button=document.getElementById('expensesWindowMaximize');
-  if(!section)return;
-  section.classList.remove('expenses-window-minimized');
-  const maximized=section.classList.toggle('expenses-window-maximized');
-  if(button){button.textContent=maximized?'❐':'□';button.title=maximized?'Restore':'Maximize';button.setAttribute('aria-label',maximized?'Restore':'Maximize');}
-}
-function closeExpensesWindow(){
-  resetExpensesWindow();
-  closeManagementSection();
-}
-
-function closeManagementSection(){
-  document.querySelectorAll('.side-view').forEach(el=>el.classList.remove('active'));
-  document.querySelectorAll('.side-link').forEach(el=>el.classList.remove('active'));
-  document.body.classList.remove('expenses-center-open','customer-form-open','item-form-open','invoices-register-fullscreen');
-  const report=document.getElementById('fullMonthlyReport');
-  if(report){report.classList.remove('open');report.setAttribute('aria-hidden','true');}
-}
-
-
-function routineRows(){
-  const rows=(data.sales||[]).filter(x=>['routine_item','routine_payment'].includes(x.type));
-  return activeBranch==='all'?rows:rows.filter(x=>String(x.branch_id||'1')===String(activeBranch));
-}
-function routineMoney(value){return 'Rs. '+Number(value||0).toLocaleString('en-PK',{maximumFractionDigits:2});}
-function renderRoutineLedger(){
-  const search=(document.getElementById('routineSearch')?.value||'').trim().toLocaleLowerCase();
-  const rows=routineRows();
-  const matches=search?rows.filter(x=>String(x.customer||'').toLocaleLowerCase().includes(search)||String(x.mobile||'').toLowerCase().includes(search)):[];
-  const names=[...new Set(matches.map(x=>String(x.customer||'').trim()).filter(Boolean))];
-  const exactName=names.find(name=>name.toLocaleLowerCase()===search);
-  const matchEl=document.getElementById('routineCustomerMatches');
-  if(matchEl)matchEl.textContent=search?(names.length?('Matching customers: '+names.join(' • ')):'No matching routine customer found.'):'Enter a customer name to view their saved records.';
-  const selectedName=exactName||(names.length===1?names[0]:'');
-  const customerRows=selectedName?matches.filter(x=>String(x.customer||'').trim().toLocaleLowerCase()===String(selectedName).trim().toLocaleLowerCase()):[];
-  const charges=customerRows.filter(x=>x.type==='routine_item').reduce((n,x)=>n+Number(x.amount||0),0);
-  const received=customerRows.filter(x=>x.type==='routine_payment').reduce((n,x)=>n+Number(x.amount||0),0);
-  const balance=charges-received;
-  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
-  set('routineCurrentBalance','Current Balance: '+routineMoney(balance));
-  set('routineTotalItems',routineMoney(charges));set('routineTotalReceived',routineMoney(received));set('routineOutstanding',routineMoney(balance));
-  const host=document.getElementById('routineHistory');if(!host)return;
-  if(!search){host.innerHTML='<div class="empty">Search a customer name or mobile number to view their complete routine ledger.</div>';return;}
-  if(!customerRows.length){
-    host.innerHTML=names.length>1?'<div class="empty">More than one customer matched. Please type the full customer name to view the correct ledger.</div>':'<div class="empty">No routine records found for this customer.</div>';
-    return;
-  }
-  customerRows.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.time||'').localeCompare(String(b.time||'')));
-  host.innerHTML='<h3 style="margin:15px 0 5px">Complete History — '+esc(selectedName)+'</h3><div style="overflow-x:auto"><table><thead><tr>'+(activeBranch==='all'?'<th>Branch</th>':'')+'<th>Date &amp; Time</th><th>Record</th><th>Item / Details</th><th>Amount</th><th>Running Balance</th></tr></thead><tbody>'+(()=>{
-    let running=0;
-    return customerRows.map(x=>{
-      const charge=x.type==='routine_item'?Number(x.amount||0):0;
-      const payment=x.type==='routine_payment'?Number(x.amount||0):0;
-      running+=charge-payment;
-      return '<tr>'+(activeBranch==='all'?'<td>'+esc(branchName(x.branch_id))+'</td>':'')+'<td>'+esc(x.date||'')+'<br>'+esc(x.time||'')+'</td><td><b style="color:'+(charge?'#c62828':'#198754')+'">'+(charge?'Item / Work':'Payment Received')+'</b></td><td>'+esc(x.desc||'')+'</td><td>'+routineMoney(x.amount)+'</td><td><b style="color:'+(running>0?'#c62828':'#198754')+'">'+routineMoney(running)+'</b></td></tr>';
-    }).join('');
-  })()+'</tbody></table></div>';
-}
-function clearRoutineForm(){
-  ['routineCustomer','routineMobile','routineDesc','routineAmount','routineReceived','routineNotes'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-}
-function saveRoutineEntry(){
-  if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');
-  if(activeBranch==='all')return alert('Combined Report is view-only. Select an office before adding a routine record.');
-  if(!requireActionPassword())return;
-  const customer=document.getElementById('routineCustomer').value.trim();
-  const mobile=document.getElementById('routineMobile').value.trim();
-  const desc=document.getElementById('routineDesc').value.trim();
-  const amount=Number(document.getElementById('routineAmount').value||0);
-  const received=Number(document.getElementById('routineReceived').value||0);
-  const notes=document.getElementById('routineNotes').value.trim();
-  if(!customer)return alert('Please enter customer name.');
-  if(!desc && amount>0)return alert('Please enter item / work description.');
-  if(!Number.isFinite(amount)||amount<0||!Number.isFinite(received)||received<0)return alert('Please enter valid amounts.');
-  if(amount===0&&received===0)return alert('Enter an item amount or payment received.');
-  const stamp=nowLocal();
-  const details=[desc,notes].filter(Boolean).join(' • ');
-  if(amount>0)data.sales.push({id:uid(),branch_id:activeBranch,type:'routine_item',amount,customer,mobile,desc:details||'Routine customer item',date:stamp.date,time:stamp.time,advance_payment:0,balance_payment:0});
-  if(received>0)data.sales.push({id:uid(),branch_id:activeBranch,type:'routine_payment',amount:received,customer,mobile,desc:'Payment received'+(notes?' • '+notes:''),date:stamp.date,time:stamp.time,advance_payment:received,balance_payment:0});
-  persist();
-  const search=document.getElementById('routineSearch');if(search)search.value=customer;
-  renderRoutineLedger();refreshManagementMenuCounts();clearRoutineForm();
-  alert('Routine customer record saved separately. No invoice was created.');
-}
-
-function showSidePanel(name){
-  saveFozanLastPage('panel:'+name);
-  ensureManagementBackButtons();
-  if(name==='expenses' && currentUserRole!=='admin'){alert('Staff Salary & Expenses is available to Admin only.');return;}
-  if(name==='report'){
-    // Monthly Report opens directly in the full CRM-style report view.
-    document.querySelectorAll('.side-view').forEach(el=>el.classList.remove('active'));
-    document.querySelectorAll('.side-link').forEach(el=>el.classList.toggle('active',el.dataset.panel==='report'));
-    openFullMonthlyReport();
-    return;
-  }
-  document.body.classList.toggle('expenses-center-open',name==='expenses' && !(document.querySelector('.side-view.active')?.id==='side-expenses'));
-  document.body.classList.toggle('invoices-register-fullscreen',name==='invoices');
-  const current=document.querySelector('.side-view.active');
-  const alreadyOpen=!!(current && current.id==='side-'+name);
-  const target=alreadyOpen?'':name;
-  document.body.classList.toggle('expenses-center-open',target==='expenses');
-  if(target!=='customers')document.body.classList.remove('customer-form-open');
-  if(target!=='items')document.body.classList.remove('item-form-open');
-  document.querySelectorAll('.side-view').forEach(el=>el.classList.toggle('active',!!target && el.id==='side-'+target));
-  document.querySelectorAll('.side-link').forEach(el=>el.classList.toggle('active',!!target && el.dataset.panel===target));
-  if(target==='expenses'){
-    resetExpensesWindow();
-    const pm=document.getElementById('payrollMonth');if(pm&&!pm.value)pm.value=currentMonthKey();
-    renderStaffPayroll();
-  }
-  if(target==='settings')loadFozanSettings();
-  if(target==='invoices')renderInvoiceRegister();
-  if(target==='routine')renderRoutineLedger();
-  if(target==='quotes'){resetQuoteRegisterWindow();renderQuoteRegister();}
-  if(target==='customers'){resetCustomerWindow();document.body.classList.add('customer-form-open');renderManagedCustomers();toggleCustomerBusinessFields();}
-  if(target==='items'){resetItemWindow();document.body.classList.add('item-form-open');renderManagedItems();resetManagedItemForm();}
-  if(target==='purchases')renderPurchasesModule();
-  if(target==='overdue'){
-    const count=document.getElementById('overdueNavCount');
-    if(count)count.textContent=String(getOverdueCustomerEntries().length);
-    renderOverallOutstanding();
-  }
-}
-function openFullMonthlyReport(){
-  const report=document.getElementById('fullMonthlyReport');
-  if(!report)return;
-  report.classList.add('open');report.setAttribute('aria-hidden','false');
-  const month=document.getElementById('mrMonth');
-  if(month)month.value=getSummaryMonth();
-  const branchSelect=document.getElementById('mrBranchFilter');
-  if(branchSelect){
-    if(currentUserRole==='branch'){
-      const ownBranch=String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1');
-      branchSelect.value=ownBranch;branchSelect.disabled=true;
-    }else{
+#receivePaymentModal .fozan-receive-grid .fozan-receive-wide{grid-column:1/-1!important}

@@ -1,3 +1,11 @@
+#receivePaymentModal .fozan-receive-box{width:min(720px,100%);max-height:94vh;overflow:auto;padding:0;border:1px solid #e1e6ed;border-top:5px solid #f58220;border-radius:15px;box-shadow:0 18px 55px #10182740}
+#receivePaymentModal .fozan-receive-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:17px 20px;background:linear-gradient(120deg,#fff,#fff7ef);border-bottom:1px solid #e8edf2}
+#receivePaymentModal .fozan-receive-head small{font-size:9px;font-weight:900;letter-spacing:1.5px;color:#f58220}
+#receivePaymentModal .fozan-receive-head h2{margin:4px 0;color:#17212b;font-size:22px}
+#receivePaymentModal .fozan-receive-head p{margin:0;color:#6b7786;font-size:12px}
+#receivePaymentModal .fozan-receive-close{width:34px;height:34px;border:1px solid #f1b7a7;border-radius:8px;background:#fff;color:#d93025;font-size:23px;line-height:1;cursor:pointer}
+#receivePaymentModal .fozan-receive-body{padding:18px 20px}
+#receivePaymentModal .fozan-receive-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #receivePaymentModal .fozan-receive-wide{grid-column:1/-1}
 #receivePaymentModal .fozan-receive-grid label{display:block;margin-bottom:5px;font-size:12px;font-weight:800;color:#344054}
 #receivePaymentModal .fozan-receive-grid input,#receivePaymentModal .fozan-receive-grid select{width:100%;min-height:40px;border:1px solid #d5dde7;border-radius:8px;padding:8px 10px;background:#fff;color:#17212b}
@@ -990,11 +998,3 @@ body.fp-head-office-summary-hidden #dailyPrivateLedger{
 #side-purchases .management-back-btn,
 #side-purchases button.management-back-btn {display:none!important;}
 #side-purchases .purchase-control-btn{border:1px solid #f58220;background:linear-gradient(110deg,#f58220,#ff9b16);color:#fff;border-radius:10px;padding:10px 16px;font-weight:800;cursor:pointer;box-shadow:0 3px 9px rgba(245,130,32,.22);white-space:nowrap}
-#side-purchases .purchase-control-btn:hover{filter:brightness(1.04);transform:translateY(-1px)}
-</style>
-<style id="v28151-control-btn">.purchase-actions button{min-width:48px}.purchase-actions button:not(.bill-generate-btn){background:#f3f5f7;border:1px solid #d5dce4;color:#27384b;font-weight:700}.purchase-actions{gap:4px!important}</style>
-<style id="v28153-payroll-total-row">
-.payroll-table tfoot .payroll-total-row{background:#243247!important;color:#fff!important;border-top:3px solid #f58220}
-.payroll-table tfoot .payroll-total-row td{padding:12px 9px!important;font-weight:800!important;white-space:nowrap}
-.payroll-table tfoot .payroll-total-row td b{color:#fff!important}
-.payroll-table tfoot{position:sticky;bottom:0;z-index:2}

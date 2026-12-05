@@ -1,0 +1,42 @@
+odal .sale-modal-actions button{min-width:88px;font-weight:750}
+#saleModal.sale-minimized{align-items:flex-end}
+#saleModal.sale-minimized .sale-modal-box{width:min(566px,100%);max-height:54px}
+#saleModal.sale-minimized .sale-modal-content{display:none}
+#saleModal.sale-maximized{padding:8px}
+#saleModal.sale-maximized .sale-modal-box{width:100%;height:100%;max-height:100%;border-radius:12px}
+#saleModal.sale-maximized .sale-modal-content{max-height:calc(100vh - 65px)}
+@media(max-width:560px){#saleModal .sale-customer-grid{grid-template-columns:1fr;gap:0}#saleModal .sale-modal-content{padding:14px}#saleModal .sale-quantity-grid{grid-template-columns:1fr}}
+
+
+/* Invoice line-item controls styled closer to Zoho Invoice */
+body.invoice-workspace-active #billGeneratorPanel .custom-bill-item{position:relative;margin-right:34px;padding-right:8px}
+body.invoice-workspace-active #billGeneratorPanel .custom-remove-item{
+  position:absolute;right:-31px;top:50%;transform:translateY(-50%);
+  width:25px;height:25px;display:flex;align-items:center;justify-content:center;
+  border:1px solid #fecaca;border-radius:5px;background:#fff1f2;color:#dc2626;
+  font-size:18px;font-weight:700;line-height:1;cursor:pointer
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-item-unit-line{
+  display:block;margin-top:3px;color:#667085;font-size:10px;line-height:1.2;min-height:12px
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-saved-item-list{max-height:320px;overflow-y:auto}
+body.invoice-workspace-active #billGeneratorPanel .custom-saved-item-add-new{
+  position:sticky;bottom:0;z-index:3;background:#fff7ed!important;color:#c45a08!important;
+  border-top:1px solid #fed7aa!important;text-align:center!important;font-weight:800!important
+}
+
+
+/* Final invoice fixes: keep the line-item remove control on the far right. */
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+  position:relative!important;
+  margin-right:34px!important;
+  width:calc(100% - 34px)!important;
+  overflow:visible!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item>.custom-remove-item{
+  position:absolute!important;
+  left:auto!important;
+  right:-31px!important;
+  top:50%!important;
+  bottom:auto!important;
+  transform:translateY(-50%)!important;

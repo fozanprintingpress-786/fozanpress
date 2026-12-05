@@ -1,3 +1,221 @@
+    summaryMode=keepMode;
+    renderDateHistory();
+    renderDashboard();
+    renderSales();
+    renderManagedCustomers();
+    renderInvoiceRegister();
+    if(typeof refreshSavedInvoiceCustomerOptions==='function')refreshSavedInvoiceCustomerOptions();
+    refreshManagementMenuCounts();
+    cloudStatus('Cloud refreshed successfully • latest data loaded',true);
+    return true;
+  }catch(error){
+    console.error('Manual cloud refresh failed:',error);
+    cloudStatus('Cloud refresh failed • existing local data kept');
+    return false;
+  }finally{
+    fozanManualCloudRefreshBusy=false;
+    if(button){
+      button.disabled=false;
+      button.classList.remove('is-loading');
+      button.removeAttribute('aria-busy');
+      button.innerHTML=originalHtml;
+    }
+  }
+}
+
+function stopFozanRealtime(){
+  if(fozanRealtimeTimer){clearTimeout(fozanRealtimeTimer);fozanRealtimeTimer=null;}
+  if(fozanRealtimePollTimer){clearInterval(fozanRealtimePollTimer);fozanRealtimePollTimer=null;}
+  if(fozanRealtimeChannel && supabaseClient){
+    try{supabaseClient.removeChannel(fozanRealtimeChannel);}catch(e){console.warn('Realtime channel close:',e);}
+  }
+  fozanRealtimeChannel=null;
+  fozanRealtimeRefreshPending=false;
+}
+function startFozanRealtime(){
+  if(CLOUD_READ_ONLY || !CLOUD_ENABLED || !supabaseClient || !currentUserRole)return;
+  // Realtime is the primary instant-update path. This lightweight polling
+  // fallback keeps both PCs current if a browser/network misses a Realtime event.
+  if(!fozanRealtimePollTimer){
+    fozanRealtimePollTimer=setInterval(()=>{
+      if(document.visibilityState==='visible')scheduleFozanRealtimeRefresh();
+    },12000);
+  }
+  if(fozanRealtimeChannel)return;
+  let channel=supabaseClient.channel('fozan-live-sync-'+(currentUserKey||'user'));
+  // Subscribe to every branch's changes. The UI still applies its existing
+  // branch filters; this ensures other PCs receive the cloud refresh event too.
+  const salesConfig={event:'*',schema:'public',table:'fozan_sales'};
+  const expensesConfig={event:'*',schema:'public',table:'fozan_expenses'};
+  const itemsConfig={event:'*',schema:'public',table:'fozan_items'};
+  const sharedConfig={event:'*',schema:'public',table:'fozan_shared_records'};
+  const onRemoteChange=()=>scheduleFozanRealtimeRefresh();
+  channel=channel
+    .on('postgres_changes',salesConfig,onRemoteChange)
+    .on('postgres_changes',expensesConfig,onRemoteChange)
+    .on('postgres_changes',itemsConfig,onRemoteChange)
+    .on('postgres_changes',sharedConfig,onRemoteChange)
+    .subscribe((status)=>{
+      if(status==='SUBSCRIBED') cloudStatus('Live sync connected • changes appear automatically',true);
+      else if(status==='CHANNEL_ERROR' || status==='TIMED_OUT') cloudStatus('Live sync reconnecting — use Refresh Cloud if needed');
+    });
+  fozanRealtimeChannel=channel;
+}
+function scheduleFozanRealtimeRefresh(){
+  if(fozanRealtimeTimer)clearTimeout(fozanRealtimeTimer);
+  // Debounce bursts (for example, several rows saved together) into one refresh.
+  fozanRealtimeTimer=setTimeout(()=>{fozanRealtimeTimer=null;refreshFozanFromRealtime();},450);
+}
+async function refreshFozanFromRealtime(){
+  if(fozanRealtimeRefreshBusy){fozanRealtimeRefreshPending=true;return;}
+  if(!currentUserRole)return;
+  fozanRealtimeRefreshBusy=true;
+  const dateEl=document.getElementById('summaryDate');
+  const monthEl=document.getElementById('summaryMonth');
+  const keepDate=dateEl?dateEl.value:'';
+  const keepMonth=monthEl?monthEl.value:'';
+  const keepMode=summaryMode;
+  try{
+    const loaded=await cloudLoad();
+    if(loaded){
+      // Keep the user's selected date/month instead of jumping back to today.
+      if(dateEl && keepDate)dateEl.value=keepDate;
+      if(monthEl && keepMonth)monthEl.value=keepMonth;
+      summaryMode=keepMode;
+      renderDateHistory();renderDashboard();renderSales();
+      if(fozanRealtimeChannel)cloudStatus('Live sync connected • latest changes received',true);
+    }
+  }finally{
+    fozanRealtimeRefreshBusy=false;
+    if(fozanRealtimeRefreshPending){
+      fozanRealtimeRefreshPending=false;
+      scheduleFozanRealtimeRefresh();
+    }
+  }
+}
+
+function persist(){
+  localStorage.setItem(KEY,JSON.stringify(data));
+  const s=document.getElementById('saveStatus');
+  if(s && !CLOUD_ENABLED) s.textContent='✓ Auto-saved locally: '+new Date().toLocaleTimeString('en-PK',{hour:'2-digit',minute:'2-digit'});
+  if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED) cloudSyncData();
+}
+function nowLocal(){
+  const d=new Date(), pad=n=>String(n).padStart(2,'0');
+  return {date:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,
+          time:`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
+}
+function cleanDescription(value){
+  return String(value ?? '')
+    .replace(/\\s*\\[\\[?\\s*FOZAN_PAYMENT_META[\\s\\S]*?\\]\\]?\\s*/gi, ' ')
+    .replace(/\\s*\\[FOZAN_PAYMENT_META[^\\]]*\\]\\s*/gi, ' ')
+    .replace(/\\s{2,}/g, ' ')
+    .trim();
+}
+function money(n){
+  const value=Number(n||0);
+  const whole=Math.abs(value-Math.round(value))<0.000001;
+  // Show whole rupee amounts without unnecessary .00; preserve paisa when present.
+  return 'Rs. '+value.toLocaleString('en-PK',{
+    useGrouping:false,
+    minimumFractionDigits:whole?0:2,
+    maximumFractionDigits:2
+  });
+}
+function paymentCell(label, amount, color, showZero=false){
+  const n=Number(amount||0);
+  return (n>0 || showZero) ? `<div class="pay-cell"><span class="pay-tag" style="color:${color||'#687785'}">${label}</span><span class="pay-amount">${money(n)}</span></div>` : '-';
+}
+function getSummaryDate(){
+  const el=document.getElementById('summaryDate');
+  return el && el.value ? el.value : nowLocal().date;
+}
+
+function monthKey(date){
+  return String(date||'').slice(0,7);
+}
+function monthLabel(month){
+  if(!month)return '';
+  const [y,m]=month.split('-').map(Number);
+  return new Date(y,m-1,1).toLocaleDateString('en-US',{month:'long',year:'numeric'});
+}
+function getSummaryMonth(){
+  const el=document.getElementById('summaryMonth');
+  return el && el.value ? el.value : monthKey(getSummaryDate());
+}
+
+function currentMonthKey(){
+  return monthKey(nowLocal().date);
+}
+
+function clearSearch(){
+  const el=document.getElementById('search');
+  if(el) el.value='';
+  renderSales();
+}
+
+function isCredit(x){
+  return x && x.type==='credit';
+}
+function isBalancePayment(x){
+  if(!x)return false;
+  // V2.8.165: recognize legacy PR receipts even when saved with cash/online type.
+  const desc=String(x.desc||x.description||'').trim();
+  const legacyReceipt=x.receipt_kind==='customer_balance_receipt' ||
+    /^Customer Balance Payment\s*\|\s*Receipt\s+PR-/i.test(desc);
+  return String(x.type||'').startsWith('balance_payment') ||
+    x.type==='credit_balance_received' || legacyReceipt;
+}
+// Treat saved customer-payment receipts as receipt ledger rows even if an older
+// record has an inconsistent type value. They must never be labelled UNPAID or
+// show an outstanding amount of their own.
+function isCustomerBalanceReceiptRow(x){
+  return !!x && (isBalancePayment(x) || x.receipt_kind==='customer_balance_receipt' ||
+    /^Customer Balance Payment\s*\|\s*Receipt\s+PR-/i.test(String(x.desc||x.description||'')));
+}
+function balanceMethod(x){
+  return String(x?.type||'').endsWith('_online') ||
+    (x?.balance_method||x?.advance_method||x?.payment_method)==='online' ? 'online' : 'cash';
+}
+// Admin-created daily-sale marker is stored in the existing cloud-synced
+// balance_entry_mode field, so it survives sync without requiring a DB migration.
+function hasSaleModeFlag(x,flag){
+  return String(x?.balance_entry_mode||'').split('|').includes(flag);
+}
+function isAdminReceivedRecord(x){
+  // Count only records explicitly created in the Admin panel.
+  // Never infer Admin ownership from a receipt description/number or generic role field.
+  return !!x && (
+    hasSaleModeFlag(x,'admin_created') ||
+    String(x.type||'').startsWith('balance_payment_admin_')
+  );
+}
+function adminDailySaleReceivedAmount(x){
+  if(!x)return 0;
+  if(isBalancePayment(x))return Math.max(0,Number(x.amount||0));
+  if(x.type==='credit')return Math.max(0,Number(x.advance_payment||0));
+  if(x.type==='cash'||x.type==='online'){
+    if(hasSaleModeFlag(x,'paid_plus_due') || x.balance_entry_mode==='paid_plus_due')return Math.max(0,Number(x.advance_payment||0));
+    return (Number(x.advance_payment||0)>0 || Number(x.balance_payment||0)>0)
+      ? Math.max(0,Number(x.advance_payment||0))
+      : Math.max(0,Number(x.amount||0));
+  }
+  if(x.type==='cash_received' || x.type==='online_received' || x.type==='total_payment')
+    return Math.max(0,Number(x.amount||0));
+  return 0;
+}
+function adminDailySaleReceivedMethod(x){
+  if(isBalancePayment(x))return balanceMethod(x);
+  if(x?.type==='online'||x?.type==='online_received')return 'online';
+  if(x?.type==='cash'||x?.type==='cash_received')return 'cash';
+  return (x?.advance_method||x?.payment_method)==='online'?'online':'cash';
+}
+
+function searchText(x){
+  return [
+    x.customer || '',
+    x.mobile || '',
+    x.desc || '',
     x.type || '',
     isCredit(x) ? (customerBalance(x)>0 ? 'credit udhaar customer owes unpaid' : 'paid settled') : '',
     isBalancePayment(x) ? 'balance payment received' : '',
@@ -498,18 +716,37 @@ function toggleSavedCustomers(){
   if(!panel||!button)return;
   const opening=panel.classList.contains('daily-private-hidden');
   panel.classList.toggle('daily-private-hidden',!opening);
-  button.innerHTML=opening?'▣ Hide Saved Customers':'▣ Show Saved Customers';
+  button.innerHTML=opening?'▣ Hide List':'▣ Show List';
+}
+function setManagedCustomerPage(delta){
+  const step=Number(delta)||0;
+  window.managedCustomerPage=Math.max(1,(Number(window.managedCustomerPage)||1)+step);
+  renderManagedCustomers();
 }
 function renderManagedCustomers(){
   const el=document.getElementById('managedCustomerList');if(!el)return;
   if(!Array.isArray(data.customers))data.customers=[];
-  const q=(document.getElementById('manageCustomerSearch')?.value||'').toLowerCase();
+  const q=(document.getElementById('manageCustomerSearch')?.value||'').toLowerCase().trim();
   // Admin sees the complete shared customer register; each branch sees only its own records.
   const customerBranch=currentUserRole==='admin'?'all':String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1');
-  const rows=data.customers.filter(c=>(customerBranch==='all'||String(c.branch_id||'1')===customerBranch)&&[c.name,c.mobile,c.company,c.address].some(v=>String(v||'').toLowerCase().includes(q)));
+  const rows=data.customers.filter(c=>(customerBranch==='all'||String(c.branch_id||'1')===customerBranch)&&[c.name,c.mobile,c.company,c.address,c.email,c.work_phone].some(v=>String(v||'').toLowerCase().includes(q)));
   const count=document.getElementById('customerNavCount');if(count)count.textContent=String(rows.length);
-  el.innerHTML=rows.length?'<div style="overflow-x:auto"><table class="admin-data-table"><thead><tr><th>Customer</th><th>Mobile</th><th>Company</th><th>Address</th><th></th></tr></thead><tbody>'+
-    rows.map(c=>'<tr><td>'+esc(c.name)+'</td><td>'+esc(c.mobile||'—')+'</td><td>'+esc(c.company||'—')+'</td><td>'+esc(c.address||c.billing?.address||'—')+'</td><td>'+(currentUserRole==='admin'?'<button class="invoice-view-btn" data-id="'+esc(c.id)+'" onclick="editManagedCustomer(this.dataset.id)">Edit</button> <button class="admin-row-delete" data-id="'+esc(c.id)+'" onclick="deleteManagedCustomer(this.dataset.id)">Delete</button>':'View only')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No customers saved yet.</div>';
+  const total=document.getElementById('managedCustomerTotal');if(total)total.textContent='Total Customers: '+rows.length;
+  const pageSize=8;
+  const pageCount=Math.max(1,Math.ceil(rows.length/pageSize));
+  window.managedCustomerPage=Math.min(Math.max(1,Number(window.managedCustomerPage)||1),pageCount);
+  const page=window.managedCustomerPage;
+  const pageRows=rows.slice((page-1)*pageSize,page*pageSize);
+  el.innerHTML=pageRows.length?'<div><table class="admin-data-table"><thead><tr><th>#</th><th>Customer</th><th>Company</th><th>Mobile</th><th>Actions</th></tr></thead><tbody>'+
+    pageRows.map((c,index)=>'<tr><td>'+((page-1)*pageSize+index+1)+'</td><td>'+esc(c.name||'—')+'</td><td>'+esc(c.company||'—')+'</td><td>'+esc(c.mobile||'—')+'</td><td>'+(currentUserRole==='admin'?'<button class="invoice-view-btn" title="Edit customer" aria-label="Edit customer" data-id="'+esc(c.id)+'" onclick="editManagedCustomer(this.dataset.id)">Edit</button> <button class="admin-row-delete" title="Delete customer" aria-label="Delete customer" data-id="'+esc(c.id)+'" onclick="deleteManagedCustomer(this.dataset.id)">Delete</button>':'View only')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No customers saved yet.</div>';
+  const pager=document.getElementById('managedCustomerPagination');
+  if(pager){
+    pager.innerHTML='<button type="button" title="First page" aria-label="First page" '+(page<=1?'disabled':'')+' onclick="setManagedCustomerPage(-999999)">«</button>'+
+      '<button type="button" title="Previous page" aria-label="Previous page" '+(page<=1?'disabled':'')+' onclick="setManagedCustomerPage(-1)">‹</button>'+
+      '<span class="customer-page-number">'+page+'</span>'+
+      '<button type="button" title="Next page" aria-label="Next page" '+(page>=pageCount?'disabled':'')+' onclick="setManagedCustomerPage(1)">›</button>'+
+      '<button type="button" title="Last page" aria-label="Last page" '+(page>=pageCount?'disabled':'')+' onclick="setManagedCustomerPage('+(pageCount-page)+')">»</button>';
+  }
 }
 async function deleteManagedCustomer(id){
   if(currentUserRole!=='admin'){alert('Only Admin can delete a customer.');return;}
@@ -761,240 +998,3 @@ function payrollDaysInMonth(month){
   return new Date(y,m,0).getDate();
 }
 function payrollMoney(value){return money(Math.round((Number(value)||0)*100)/100);}
-function previewStaffSalary(){
-  const salary=Math.max(0,Number(document.getElementById('staffSalary')?.value||0));
-  const leave=Math.max(0,Number(document.getElementById('staffLeaveDays')?.value||0));
-  const baseAdvance=Math.max(0,Number(document.getElementById('staffAdvance')?.value||0));
-  const editId=document.getElementById('staffEditId')?.value||'';
-  const editingStaff=editId?data.staff.find(x=>String(x.id)===String(editId)):null;
-  const linkedAdvance=editingStaff?linkedStaffExpenseTotals(editingStaff,payrollMonthValue()).advance:0;
-  const advance=baseAdvance+linkedAdvance;
-  const paid=Math.max(0,Number(document.getElementById('staffPaid')?.value||0));
-  const days=payrollDaysInMonth(payrollMonthValue());
-  const deduction=Math.min(salary,(salary/days)*leave);
-  const net=Math.max(0,salary-deduction);
-  const due=Math.max(0,net-advance-paid);
-  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=payrollMoney(value);};
-  set('staffPreviewDeduction',deduction);set('staffPreviewNet',net);
-  set('staffPreviewAdvance',advance);set('staffPreviewPaid',paid);set('staffPreviewDue',due);
-}
-async function addStaffAdvanceEntry(){
-  if(currentUserRole!=='admin')return alert('Admin access required.');
-  if(previewMode)return alert('Preview mode is read-only.');
-  const editId=document.getElementById('staffEditId')?.value||'';
-  const staff=data.staff.find(x=>String(x.id)===String(editId));
-  if(!staff)return alert('Please save the staff record first, then add an advance so the receiver can be recorded correctly.');
-  const amount=Number(await window.fozanPrompt('Enter advance salary amount (Rs.):',''));
-  if(!Number.isFinite(amount)||amount<=0)return;
-  const receiver=await window.fozanPrompt('Advance kis staff member ne liya? (Receiver full name):',staff.name||'');
-  if(receiver===null)return;
-  const receiverName=receiver.trim();
-  if(!receiverName)return alert('Please enter the name of the person who received the advance.');
-  const now=nowLocal();
-  const month=payrollMonthValue();
-  const date=month===now.date.slice(0,7)?now.date:(month+'-01');
-  data.expenses.push({
-    id:uid(),branch_id:String(staff.branch_id||'1'),amount,
-    desc:'Staff Advance — '+(staff.name||'Staff'),
-    taken_by:receiverName,date,time:now.time,
-    staff_id:String(staff.id),staff_pay_type:'advance'
-  });
-  persist();
-  previewStaffSalary();
-  renderStaffPayroll();
-  renderDashboard();
-  renderSales();
-  alert('Advance saved with receiver name: '+receiverName);
-}
-async function addStaffLeaveEntry(){
-  if(currentUserRole!=='admin')return alert('Admin access required.');
-  if(previewMode)return alert('Preview mode is read-only.');
-  const days=Number(await window.fozanPrompt('Enter leave days to add (e.g. 1 or 0.5):',''));
-  if(!Number.isFinite(days)||days<=0)return;
-  const month=payrollMonthValue(),max=payrollDaysInMonth(month);
-  const editId=document.getElementById('staffEditId')?.value||'';
-  const nameEl=document.getElementById('staffName');
-  const branchEl=document.getElementById('staffBranch');
-  let staff=editId?data.staff.find(x=>String(x.id)===String(editId)):null;
-  if(!staff){
-    const typedName=(nameEl?.value||'').trim().toLocaleLowerCase();
-    const branch=String(branchEl?.value||'1');
-    let matches=typedName?data.staff.filter(x=>(x.name||'').trim().toLocaleLowerCase()===typedName&&String(x.branch_id||'1')===branch):[];
-    if(matches.length===1)staff=matches[0];
-    else if(matches.length>1)return alert('Is naam ke aik se zyada staff records hain. Monthly Salary Sheet se sahi staff ka Edit button khol kar Leave Entry add karein.');
-    else if(!typedName&&data.staff.length){
-      const branchStaff=data.staff.filter(x=>String(x.branch_id||'1')===branch);
-      const defaultStaff=branchStaff.length===1?branchStaff[0]:null;
-      const choices=branchStaff.map(x=>x.name).join(', ');
-      const pickedName=await window.fozanPrompt('Staff ka poora naam likhein jinki leave add karni hai.\nAvailable: '+choices,defaultStaff?.name||'');
-      if(pickedName===null)return;
-      const cleanName=pickedName.trim().toLocaleLowerCase();
-      const matchesByName=branchStaff.filter(x=>(x.name||'').trim().toLocaleLowerCase()===cleanName);
-      if(matchesByName.length===1)staff=matchesByName[0];
-      else if(matchesByName.length>1)return alert('Is naam ke multiple staff records hain. Monthly Salary Sheet se sahi staff ka Edit button kholein.');
-      else return alert('Is branch mein is naam ka staff record nahi mila.');
-    }
-  }
-  const el=document.getElementById('staffLeaveDays');
-  if(!staff){
-    if(nameEl?.value.trim())return alert('Is naam aur branch ka staff record nahi mila. Pehle Monthly Salary Sheet mein mojood staff ka Edit kholein. Naya duplicate staff create nahi kiya gaya.');
-    return alert('Pehle existing staff select karein ya Monthly Salary Sheet mein us staff ka Edit kholein.');
-  }
-  const current=Math.max(0,Number(staff.leave_by_month?.[month]||0));
-  const total=Math.round((current+days)*100)/100;
-  if(total>max)return alert('Leave days cannot exceed '+max+' days for this month.');
-  staff.leave_by_month=staff.leave_by_month||{};
-  staff.leave_by_month[month]=total;
-  persist();
-  editStaff(staff.id);
-  renderStaffPayroll();
-  previewStaffSalary();
-  alert(days+' leave day(s) added for '+staff.name+'. Monthly total: '+total+' day(s).');
-}
-async function addStaffCustomField(){
-  if(currentUserRole!=='admin')return alert('Admin access required.');
-  const label=await window.fozanPrompt('New column name (e.g. CNIC, Mobile, Joining Date, Bonus, Remarks):','');
-  if(label===null)return;
-  const clean=label.trim();
-  if(!clean)return alert('Please enter a column name.');
-  const key=clean.replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,40)||('Field_'+Date.now());
-  const container=document.getElementById('staffCustomFields');
-  if(!container)return;
-  if([...container.querySelectorAll('[data-custom-key]')].some(el=>el.dataset.customKey.toLowerCase()===key.toLowerCase()))return alert('This column already exists in the form.');
-  const wrap=document.createElement('label');
-  wrap.innerHTML=`${esc(clean)}<input class="staff-custom-value" data-custom-key="${esc(key)}" placeholder="${esc(clean)}">`;
-  container.appendChild(wrap);
-}
-function resetStaffForm(){
-  const saveBtn=document.getElementById('staffSaveUpdateBtn');if(saveBtn)saveBtn.textContent='＋ Save Staff';
-  ['staffEditId','staffName','staffDesignation','staffSalary'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  const leave=document.getElementById('staffLeaveDays');if(leave)leave.value='0';
-  const paid=document.getElementById('staffPaid');if(paid)paid.value='0';
-  const advance=document.getElementById('staffAdvance');if(advance)advance.value='0';
-  const branch=document.getElementById('staffBranch');if(branch)branch.value='1';
-  const custom=document.getElementById('staffCustomFields');if(custom)custom.innerHTML='';
-  previewStaffSalary();
-}
-const FOZAN_STAFF_IDB_NAME='fozan_staff_backup_v1';
-const FOZAN_STAFF_IDB_STORE='staff_records';
-function openFozanStaffDB(){
-  return new Promise((resolve,reject)=>{
-    if(!window.indexedDB)return reject(new Error('IndexedDB is not supported in this browser.'));
-    const req=indexedDB.open(FOZAN_STAFF_IDB_NAME,1);
-    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(FOZAN_STAFF_IDB_STORE))db.createObjectStore(FOZAN_STAFF_IDB_STORE,{keyPath:'id'});};
-    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error('Could not open staff backup storage.'));
-  });
-}
-async function saveStaffBackupIndexedDB(){
-  const db=await openFozanStaffDB();
-  try{await new Promise((resolve,reject)=>{const tx=db.transaction(FOZAN_STAFF_IDB_STORE,'readwrite'),store=tx.objectStore(FOZAN_STAFF_IDB_STORE);(data.staff||[]).forEach(row=>store.put(JSON.parse(JSON.stringify(row))));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Staff backup write failed.'));tx.onabort=()=>reject(tx.error||new Error('Staff backup write aborted.'));});}
-  finally{db.close();}
-}
-async function deleteStaffBackupIndexedDB(id){
-  try{const db=await openFozanStaffDB();await new Promise((resolve,reject)=>{const tx=db.transaction(FOZAN_STAFF_IDB_STORE,'readwrite');tx.objectStore(FOZAN_STAFF_IDB_STORE).delete(String(id));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});db.close();}catch(error){console.warn('Could not remove staff from IndexedDB backup:',error);}
-  try{const key='fozan_staff_backup_compact_v2';const rows=JSON.parse(localStorage.getItem(key)||'[]');localStorage.setItem(key,JSON.stringify((Array.isArray(rows)?rows:[]).filter(x=>String(x.id)!==String(id))));}catch(error){console.warn('Could not remove staff from compact backup:',error);}
-}
-async function restoreStaffBackupIndexedDB(){
-  let restored=[];
-  try{
-    const db=await openFozanStaffDB();
-    restored=await new Promise((resolve,reject)=>{const tx=db.transaction(FOZAN_STAFF_IDB_STORE,'readonly'),req=tx.objectStore(FOZAN_STAFF_IDB_STORE).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});db.close();
-  }catch(error){console.warn('IndexedDB staff restore skipped:',error);}
-  try{
-    const compact=JSON.parse(localStorage.getItem('fozan_staff_backup_compact_v2')||'[]');
-    if(Array.isArray(compact))restored=[...restored,...compact];
-  }catch(error){console.warn('Compact staff restore skipped:',error);}
-  if(restored.length){
-    const byId=new Map((data.staff||[]).map(x=>[String(x.id),x]));
-    restored.forEach(x=>{if(x&&x.id)byId.set(String(x.id),x);});
-    data.staff=[...byId.values()];
-    try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){console.warn('Could not update main cache from staff backup:',e);}
-    renderStaffPayroll();populateExpenseStaffOptions();
-  }
-  return restored.length;
-}
-
-function saveStaff(){
-  if(currentUserRole!=='admin')return alert('Admin access required.');
-  if(previewMode)return alert('Preview mode is read-only.');
-  if(!data || typeof data!=='object')return alert('Software data is not ready. Please refresh and try again.');
-  if(!Array.isArray(data.staff))data.staff=[];
-  const name=document.getElementById('staffName').value.trim();
-  const designation=document.getElementById('staffDesignation').value.trim();
-  const branch_id=document.getElementById('staffBranch').value;
-  const monthly_salary=Number(document.getElementById('staffSalary').value);
-  const leaveDays=Number(document.getElementById('staffLeaveDays').value||0);
-  const paid=Number(document.getElementById('staffPaid').value||0);
-  const advance=Number(document.getElementById('staffAdvance').value||0);
-  const month=payrollMonthValue();
-  if(!name)return alert('Please enter staff name.');
-  if(!Number.isFinite(monthly_salary)||monthly_salary<0)return alert('Enter a valid monthly salary.');
-  if(!Number.isFinite(leaveDays)||leaveDays<0||leaveDays>payrollDaysInMonth(month))return alert('Leave days must be within the days of selected month.');
-  if(!Number.isFinite(paid)||paid<0||!Number.isFinite(advance)||advance<0)return alert('Enter valid paid and advance salary amounts.');
-  const custom_fields={};
-  document.querySelectorAll('#staffCustomFields .staff-custom-value').forEach(el=>{const k=el.dataset.customKey;if(k)custom_fields[k]=el.value.trim();});
-  const id=document.getElementById('staffEditId').value;
-  const record={name,designation,branch_id,monthly_salary};
-  if(id){
-    const staff=data.staff.find(x=>String(x.id)===String(id));
-    if(!staff)return alert('Staff record not found.');
-    Object.assign(staff,record);
-    staff.leave_by_month=staff.leave_by_month||{};
-    staff.paid_by_month=staff.paid_by_month||{};
-    staff.advance_by_month=staff.advance_by_month||{};
-    staff.custom_fields={...(staff.custom_fields||{}),...custom_fields};
-    staff.custom_fields._salary_by_month={...(staff.custom_fields._salary_by_month||{}),[month]:monthly_salary};
-    staff.leave_by_month[month]=leaveDays;
-    staff.paid_by_month[month]=paid;
-    staff.advance_by_month[month]=advance;
-  }else{
-    // Prevent accidental duplicate staff rows: reuse the existing record with
-    // the same normalized name and branch, preserving all month-wise history.
-    const normalizedName=name.trim().replace(/\s+/g,' ').toLocaleLowerCase();
-    const matches=data.staff.filter(x=>(x.name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase()===normalizedName&&String(x.branch_id||'1')===String(branch_id));
-    if(matches.length>1)return alert('Is naam aur branch ke multiple staff records mojood hain. Duplicate banane ke bajaye sahi existing staff ka Edit button use karein.');
-    if(matches.length===1){
-      const existing=matches[0];
-      // A leave-only form submission must not blank the existing salary or
-      // overwrite previously recorded month totals with untouched zero fields.
-      existing.name=name;
-      if(designation)existing.designation=designation;
-      if(monthly_salary>0)existing.monthly_salary=monthly_salary;
-      existing.branch_id=branch_id;
-      existing.leave_by_month=existing.leave_by_month||{};
-      existing.paid_by_month=existing.paid_by_month||{};
-      existing.advance_by_month=existing.advance_by_month||{};
-      existing.custom_fields={...(existing.custom_fields||{}),...custom_fields};
-      existing.custom_fields._salary_by_month={...(existing.custom_fields._salary_by_month||{}),[month]:monthly_salary};
-      if(leaveDays>0||!Object.prototype.hasOwnProperty.call(existing.leave_by_month,month))existing.leave_by_month[month]=leaveDays;
-      if(paid>0||!Object.prototype.hasOwnProperty.call(existing.paid_by_month,month))existing.paid_by_month[month]=paid;
-      if(advance>0||!Object.prototype.hasOwnProperty.call(existing.advance_by_month,month))existing.advance_by_month[month]=advance;
-    }else{
-      data.staff.push({id:uid(),...record,leave_by_month:{[month]:leaveDays},paid_by_month:{[month]:paid},advance_by_month:{[month]:advance},custom_fields:{...custom_fields,_salary_by_month:{[month]:monthly_salary}}});
-    }
-  }
-  try{
-    persist();
-  }catch(saveError){
-    console.error('Staff local/cloud save error:',saveError);
-    saveStaffBackupIndexedDB().catch(error=>console.warn('Staff backup save failed:',error));
-    renderStaffPayroll();
-    populateExpenseStaffOptions();
-    alert('Employee record was added to the current session, but the main save failed. Please check browser storage / cloud connection before closing this window.');
-    return;
-  }
-  saveStaffBackupIndexedDB().catch(error=>console.warn("Staff backup save failed:",error));
-  resetStaffForm();
-  /* Keep the saved employee visible in the name field and refresh the expense staff list. */
-  const savedName=document.getElementById('staffName');if(savedName)savedName.value=name;
-  populateExpenseStaffOptions();
-  renderStaffPayroll();
-}
-function editStaff(id){
-  const saveBtn=document.getElementById('staffSaveUpdateBtn');if(saveBtn)saveBtn.textContent='✓ Update Staff';
-  if(currentUserRole!=='admin')return;
-  const x=data.staff.find(v=>String(v.id)===String(id));if(!x)return;
-  const month=payrollMonthValue();
-  // Open the staff editor modal first; previously Edit only populated hidden fields,
-  // so users could not reach the form to add leave or save changes.
-  showSavedEmployeesWindow();

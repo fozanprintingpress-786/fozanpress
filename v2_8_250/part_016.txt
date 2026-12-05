@@ -1,3 +1,400 @@
+    }
+  }
+  persist();
+  // Offline test mode: retain invoice locally; do not write to shared cloud register.
+  if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED){
+    try{
+      // When editing, use the already-updated saved record and its ORIGINAL ID.
+      // Using invoiceRecord.id here would create a second cloud row for the same
+      // invoice number because invoiceRecord is initially assigned a fresh ID.
+      const cloudInvoiceRecord=editingInvoiceId
+        ? (data.invoices||[]).find(v=>String(v.id)===editingInvoiceId)
+        : invoiceRecord;
+      if(!cloudInvoiceRecord)throw new Error('Updated invoice record was not found for cloud sync.');
+      const {error}=await supabaseClient.from('fozan_shared_records').upsert({
+        id:'invoices:'+String(cloudInvoiceRecord.id),
+        record_type:'invoices',
+        branch_id:String(cloudInvoiceRecord.branch_id||'1'),
+        payload:cloudInvoiceRecord,
+        updated_at:new Date().toISOString()
+      },{onConflict:'id'});
+      if(error)throw error;
+      // Remove stale cloud copies that share this invoice number and branch.
+      for(const duplicateId of duplicateInvoiceIds){
+        const {error:deleteError}=await supabaseClient.from('fozan_shared_records').delete().eq('id','invoices:'+duplicateId);
+        if(deleteError)console.warn('Could not remove duplicate cloud invoice '+duplicateId,deleteError);
+      }
+      cloudStatus('Invoice saved • shared on all PCs',true);
+    }catch(error){
+      console.error('Invoice cloud save error:',error);
+      cloudStatus('Invoice saved on this PC, but cloud sync failed: '+(error.message||'Unknown error'));
+      alert('Invoice is saved on this PC, but could not sync to other PCs. Cloud error: '+(error.message||'Unknown error'));
+    }
+  }
+  renderInvoiceRegister();refreshSavedInvoiceCustomerOptions();
+  refreshSaleSuggestions();refreshBillCustomerList();refreshSavedItemDatalist();
+  refreshManagementMenuCounts();
+  const summaryDateEl=document.getElementById('summaryDate');
+  if(summaryDateEl)summaryDateEl.value=date;
+  const summaryMonthEl=document.getElementById('summaryMonth');
+  if(summaryMonthEl)summaryMonthEl.value=monthKey(date);
+  summaryMode='date';
+  renderDashboard();renderSales();
+  const rows=items.map(x=>({rowHtml:itemNameCell(x),qty:x.qty,unit:x.unit,rate:x.rate,total:x.total,description:x.description||''}));
+  const generated=new Date().toLocaleDateString('en-GB');
+  document.getElementById('billContent').innerHTML=fozanInvoiceMarkup({
+    branch_id:activeBranch,items:rows,customer:name,company,address,mobile,email,
+    invoiceNo,date,dueDate,terms,orderNo,salesperson,subject,notes,
+    subtotal,discount,discountPct,shipping,total,advance:received,balance:totalBalanceDue,previousBalance
+  });
+  closeInvoiceWorkspace();
+  if(wasUpdatingInvoice){
+    // Updating an existing invoice returns to the main screen; do not reopen
+    // the print preview or leave edited values in the next new-invoice session.
+    const billModal=document.getElementById('billModal');if(billModal)billModal.style.display='none';
+    resetInvoiceBuilderForNew();
+  }else{
+    document.getElementById('billModal').style.display='flex';
+    document.getElementById('billModal').dataset.printCustomer=name||'Customer';
+    document.getElementById('billModal').dataset.printInvoice=invoiceNo||'';
+    document.getElementById('billModal').dataset.printType='invoice';
+    const shareBillButton=document.getElementById('shareBillButton');if(shareBillButton)shareBillButton.style.display='inline-flex';
+    const previewHeading=document.querySelector('#billModal .bill-preview-titlebar strong');if(previewHeading)previewHeading.textContent='Invoice Preview';
+    const saveButton=document.querySelector('#billModal .bill-modal-actions button.primary');if(saveButton)saveButton.textContent='↓ Save Invoice';
+    const printButton=document.querySelector('#billModal .bill-modal-actions button.muted');if(printButton)printButton.textContent='⎙ Print Invoice';
+  }
+  window.editingSavedInvoiceId='';window.editingInvoiceLinkedSaleId='';
+  const genBtn=document.querySelector('.custom-generate-btn');if(genBtn)genBtn.disabled=!wasUpdatingInvoice;
+  window.fozanInvoiceSaveInProgress=false;
+  if(invoiceSaveButton)invoiceSaveButton.disabled=false;
+}
+
+function renderInvoiceRegister(){
+  const list=document.getElementById('invoiceRegisterList');if(!list)return;
+  if(!Array.isArray(data.invoices))data.invoices=[];if(!Array.isArray(data.quotes))data.quotes=[];
+  if(!Array.isArray(data.customers))data.customers=[];
+  if(!Array.isArray(data.items))data.items=[];
+  const branchFilter=document.getElementById('invoiceBranchFilter');
+  let branch='all';
+  if(currentUserRole==='branch'){
+    branch=String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1');
+    if(branchFilter){branchFilter.value=branch;branchFilter.disabled=true;}
+  }else if(currentUserRole==='admin'){
+    if(branchFilter){branchFilter.disabled=false;if(!['all','1','2'].includes(branchFilter.value))branchFilter.value='all';branch=branchFilter.value||'all';}
+  }else if(branchFilter){branchFilter.value='all';branchFilter.disabled=true;}
+  const visibleInvoices=data.invoices.filter(x=>branch==='all'||String(x.branch_id||'1')===branch);
+  const count=document.getElementById('invoiceNavCount');if(count)count.textContent=String(visibleInvoices.length);
+  const q=(document.getElementById('invoiceSearch')?.value||'').trim().toLowerCase();
+  const rows=visibleInvoices.filter(x=>{
+    const itemText=(Array.isArray(x.invoice_items)?x.invoice_items:[]).map(v=>[v.desc,v.description,v.unit].join(' ')).join(' ');
+    return (!q||[x.invoice_no,x.customer,x.mobile,x.company,itemText,x.desc].some(v=>String(v||'').toLowerCase().includes(q)));
+  }).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||'')));
+  if(!rows.length){list.innerHTML='<div class="empty">No matching saved invoices.</div>';return;}
+  list.innerHTML='<div style="overflow-x:auto"><table class="invoice-register-table"><thead><tr><th>Invoice Number</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Branch</th><th>Total</th><th>Advance</th><th>Balance</th><th></th></tr></thead><tbody>'+
+    rows.map(x=>{
+      return '<tr><td><b>'+esc(x.invoice_no||'—')+'</b></td><td>'+esc(x.date||'')+'</td><td>'+esc(x.customer||'')+'</td><td>'+esc(x.mobile||'—')+'</td><td>'+esc(branchName(x.branch_id))+'</td><td>'+money(x.invoice_total??x.amount)+'</td><td>'+money(x.advance_payment||0)+'</td><td>'+money(x.invoice_balance_due??x.balance_payment??0)+'</td><td><button class="invoice-view-btn" data-invoice-id="'+esc(x.id)+'" onclick="viewSavedInvoice(this.dataset.invoiceId)">View / Print</button> '+((currentUserRole==='admin'||(currentUserRole==='branch'&&String(x.branch_id||'1')===String(FOZAN_USERS[currentUserKey]?.branch)))?'<button class="invoice-view-btn" data-invoice-id="'+esc(x.id)+'" onclick="editSavedInvoice(this.dataset.invoiceId)">Edit</button> ':'')+(currentUserRole==='admin'?'<button class="admin-row-delete" data-invoice-id="'+esc(x.id)+'" onclick="deleteSavedInvoice(this.dataset.invoiceId)">Delete</button>':'')+'</td></tr>';
+    }).join('')+
+    '</tbody></table></div>';
+}
+function receivePaymentForInvoice(id){
+  if(previewMode)return alert('Preview mode is read-only.');
+  const invoice=(data.invoices||[]).find(v=>String(v.id)===String(id));if(!invoice)return;
+  if(!canMutateRecord(invoice,'invoice'))return;
+  const due=savedInvoiceOutstanding(invoice);
+  if(due<=0.0001)return alert('This invoice is already fully paid.');
+  const raw=prompt('Invoice '+(invoice.invoice_no||'')+'\nOutstanding: '+money(due)+'\n\nEnter payment received amount (Rs.):',due.toFixed(2));
+  if(raw===null)return;
+  const amount=Number(String(raw).replace(/,/g,'').trim());
+  if(!Number.isFinite(amount)||amount<=0)return alert('Please enter a valid amount greater than zero.');
+  if(amount>due+0.0001)return alert('Payment cannot be greater than this invoice balance ('+money(due)+').');
+  const method=confirm('Payment mode?\nOK = Cash\nCancel = Online / Bank')?'cash':'online';
+  const stamp=nowLocal();
+  const receiptId=uid();
+  const sourceSale=(data.sales||[]).find(v=>saleIsLinkedToSavedInvoice(v,invoice));
+  if(sourceSale&&['cash','online'].includes(sourceSale.type)){
+    sourceSale.balance_payment=Math.max(0,Number(sourceSale.amount||invoice.invoice_total||0)-Number(sourceSale.advance_payment||0));
+  }
+  const receipt={
+    id:receiptId,branch_id:String(invoice.branch_id||activeBranch||'1'),
+    type:(currentUserRole==='admin'?'balance_payment_admin_':'balance_payment_')+method,
+    amount:Number(amount.toFixed(2)),customer:invoice.customer||'',mobile:invoice.mobile||'',
+    desc:'Invoice '+(invoice.invoice_no||'')+' — Payment Received | Receipt '+receiptId,
+    quantity:1,date:stamp.date,time:stamp.time,balance_payment:0,advance_payment:0,
+    balance_method:method,payment_method:method,receipt_kind:'invoice_payment_receipt',
+    invoice_id:String(invoice.id),invoice_no:String(invoice.invoice_no||''),
+    invoice_numbers:[String(invoice.invoice_no||'')],
+    invoice_allocations:[{invoice_id:String(invoice.id),invoice_no:String(invoice.invoice_no||''),source_sale_id:String(sourceSale?.id||''),amount:Number(amount.toFixed(2))}],
+    received_by_role:currentUserRole==='admin'?'admin':'branch',received_by_user:currentUserKey||''
+  };
+  if(!Array.isArray(data.sales))data.sales=[];
+  data.sales.push(receipt);
+  if(sourceSale&&['cash','online'].includes(sourceSale.type)){
+    syncLinkedInvoicePaymentHistory(invoice,sourceSale);
+    ensureSavedInvoiceReceiptHistory(invoice,sourceSale);
+  }else if(sourceSale?.type==='credit'){
+    syncCreditInvoicePaymentHistory(invoice,sourceSale);
+    ensureSavedInvoiceReceiptHistory(invoice,sourceSale);
+  }else{
+    addInvoiceActivity(invoice,{kind:'payment',date:stamp.date,time:stamp.time,amount:Number(amount.toFixed(2)),method,sale_id:receiptId,description:'Payment received against invoice '+(invoice.invoice_no||'')});
+  }
+  const newDue=savedInvoiceOutstanding(invoice);
+  invoice.balance_payment=newDue;
+  invoice.invoice_balance_due=Math.max(0,Number((newDue+Number(invoice.previous_balance||0)).toFixed(2)));
+  persist();
+  renderCompleteCustomerHistory(invoice.customer);
+  renderInvoiceRegister();renderDashboard();renderSales();refreshManagementMenuCounts();
+  alert('Payment received successfully. Remaining invoice balance: '+money(newDue));
+}
+
+/* V2.8.7 — recover item rows from older invoice descriptions and display them consistently */
+function parseLegacyInvoiceItemDescription(value){
+  const text=String(value||'').replace(/^Invoice\s+[^:]+:\s*/i,'').trim();
+  if(!text || !text.includes('|'))return [];
+  const chunks=text.split(/\s*\|\s*/).filter(Boolean);
+  const parsed=chunks.map(part=>{
+    const match=part.match(/^(.*?)\s*[×x]\s*([\d,]+(?:\.\d+)?)\s*@\s*(?:Rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)\s*$/i);
+    if(!match)return null;
+    const qty=Number(match[2].replace(/,/g,''));
+    const rate=Number(match[3].replace(/,/g,''));
+    if(!match[1].trim() || !(qty>0) || !Number.isFinite(rate))return null;
+    return {desc:match[1].trim(),description:'',unit:'',qty,rate,total:qty*rate};
+  });
+  return parsed.length>1 && parsed.every(Boolean) ? parsed : [];
+}
+function invoiceItemsForDisplay(record){
+  if(!record)return [];
+  const saved=Array.isArray(record.invoice_items)?record.invoice_items.filter(Boolean):[];
+  if(saved.length===1){
+    const parsed=parseLegacyInvoiceItemDescription(saved[0].desc||saved[0].description);
+    if(parsed.length>1)return parsed;
+  }
+  if(saved.length)return saved;
+  return parseLegacyInvoiceItemDescription(record.desc||record.description);
+}
+function invoiceItemsDisplayHtml(record){
+  const items=invoiceItemsForDisplay(record);
+  if(!items.length)return esc(record?.invoice_subject||record?.subject||record?.desc||'Invoice');
+  const invoiceNo=String(record.invoice_no||'').trim();
+  const lines=items.map(item=>{
+    const desc=String(item.desc||item.description||'Item').trim();
+    const qty=Number(item.qty||1);
+    const rate=Number(item.rate??(Number(item.total||0)/Math.max(qty,0.000001)));
+    return '<div class="item-description">'+esc(desc)+' × '+esc(qty)+' @ '+esc(money(rate))+'</div>';
+  }).join('');
+  return (invoiceNo?'<div style="font-size:10px;color:#ffbd76;font-weight:800;margin-bottom:3px">'+esc(invoiceNo)+'</div>':'')+lines;
+}
+function dailySaleDescriptionHtml(record){
+  const items=invoiceItemsForDisplay(record);
+  const desc=String(record?.desc||record?.description||'').trim();
+  const isInvoice=!!(record?.invoice_no||/^Invoice\s+/i.test(desc)||items.length);
+  if(isInvoice){
+    const invoiceNo=String(record?.invoice_no||((desc.match(/^Invoice\s+([^:]+):/i)||[])[1]||'')).trim();
+    // Daily Sale shows the invoice reference and item names only.
+    // Quantity, rate and the "(Double)" variant marker remain on the invoice itself.
+    const cleanItemName=value=>String(value||'Item').trim()
+      .replace(/\s*\(Double\)\s*/ig,' ')
+      .replace(/\s+/g,' ').trim();
+    const itemLines=items.map(item=>{
+      const name=cleanItemName(item.desc||item.description||'Item');
+      return '<div class="item-description">'+esc(name)+'</div>';
+    }).join('');
+    if(itemLines){
+      return (invoiceNo?'<div style="font-size:10px;color:#ffbd76;font-weight:800;margin-bottom:3px">'+esc(invoiceNo)+'</div>':'')+itemLines;
+    }
+    const cleanDesc=desc.replace(/^Invoice\s+[^:]+:\s*/i,'')
+      .replace(/\s*\(Double\)\s*/ig,' ')
+      .replace(/\s*[×x]\s*[\d,]+(?:\.\d+)?\s*@\s*(?:Rs\.?\s*)?[\d,]+(?:\.\d{1,2})?/ig,'')
+      .replace(/\s*\|\s*/g,' • ').replace(/\s+/g,' ').trim();
+    return (invoiceNo?'<div style="font-size:10px;color:#ffbd76;font-weight:800;margin-bottom:3px">'+esc(invoiceNo)+'</div>':'')+
+      '<div class="item-description">'+esc(cleanDesc||'Invoice item')+'</div>';
+  }
+  return esc(desc||'-');
+}
+
+function editSavedInvoice(id){
+  if(currentUserRole!=='admin'&&currentUserRole!=='branch'){alert('Please login first.');return;}
+  if(previewMode){alert('Preview mode صرف دیکھنے کے لیے ہے۔');return;}
+  const x=(data.invoices||[]).find(v=>String(v.id)===String(id));if(!x)return;
+  if(!canMutateRecord(x,'invoice'))return;
+  openInvoiceWorkspace('invoice');
+  // Keep the selected invoice and its linked Daily Sale identity after opening
+  // the workspace; opening it resets the editor state for new invoices.
+  window.editingSavedInvoiceId=x.id;
+  const linkedSaleForEdit=(x._legacy_daily_sale_id
+      ? (data.sales||[]).find(v=>String(v.id)===String(x._legacy_daily_sale_id))
+      : null) ||
+    (data.sales||[]).find(v=>saleIsLinkedToSavedInvoice(v,x)) ||
+    (data.sales||[]).find(v=>String(v.invoice_no||'')===String(x.invoice_no||'')&&String(v.branch_id||'1')===String(x.branch_id||'1'));
+  window.editingInvoiceLinkedSaleId=linkedSaleForEdit?.id||'';
+  const set=(field,value)=>{const el=document.getElementById(field);if(el)el.value=value??'';};
+  const linkedSale=(x._legacy_daily_sale_id
+      ? (data.sales||[]).find(v=>String(v.id)===String(x._legacy_daily_sale_id))
+      : null) ||
+    (data.sales||[]).find(v=>saleIsLinkedToSavedInvoice(v,x)) ||
+    (data.sales||[]).find(v=>String(v.invoice_no||'')===String(x.invoice_no||'')&&String(v.branch_id||'1')===String(x.branch_id||'1'));
+  const invoiceTotal=Number(x.invoice_total??x.amount??linkedSale?.amount??0);
+  let advance=Number(x.advance_payment??linkedSale?.advance_payment??0);
+  // Pull later receipts from the linked Daily Sale payment ledger before
+  // opening the editor, then re-read the advance. Reading it before sync kept
+  // a deleted receipt's old cached value visible in the Amount Received field.
+  if(linkedSale && typeof syncLinkedInvoicePaymentHistory==='function'){
+    syncLinkedInvoicePaymentHistory(x,linkedSale);
+    // Critical: syncLinkedInvoicePaymentHistory is append-only. Reconcile it
+    // after syncing so rows belonging to receipts already deleted from
+    // data.sales are removed before reading Amount Received for this editor.
+    if(typeof ensureSavedInvoiceReceiptHistory==='function'){
+      ensureSavedInvoiceReceiptHistory(x,linkedSale);
+    }
+  }
+  advance=Math.max(0,Number(x.advance_payment??linkedSale?.advance_payment??0));
+  const receivedTotal=(Array.isArray(x.activity_history)?x.activity_history:[])
+    .filter(a=>a.kind==='payment')
+    .reduce((sum,a)=>sum+Math.max(0,Number(a.amount||0)),0);
+  const editorReceivedTotal=Math.max(advance,receivedTotal);
+  let savedItems=Array.isArray(x.invoice_items)&&x.invoice_items.length?x.invoice_items:[];
+  const legacyDescription=String(x.desc||linkedSale?.desc||'').replace(/^Invoice\s+[^:]+:\s*/i,'').trim();
+  if(savedItems.length===1){
+    const expanded=parseLegacyInvoiceItemDescription(savedItems[0].desc||savedItems[0].description);
+    if(expanded.length>1)savedItems=expanded;
+  }
+  if(!savedItems.length){
+    const expanded=parseLegacyInvoiceItemDescription(legacyDescription);
+    if(expanded.length>1)savedItems=expanded;
+  }
+  const restoredItems=savedItems.length?savedItems:[{
+    desc:legacyDescription||'Previously saved invoice amount (item details not available in old record)',
+    description:'',unit:'',
+    qty:Number(x.invoice_qty||1),
+    rate:invoiceTotal/Math.max(Number(x.invoice_qty||1),0.000001),
+    total:invoiceTotal
+  }];
+  set('customCustomerName',x.customer);set('customCustomerMobile',x.mobile);set('customCustomerEmail',x.email);set('customCompanyName',x.company);set('customCustomerAddress',x.address);
+  set('customInvoiceNo',x.invoice_no);set('customBillDate',x.date);set('customOrderNo',x.order_no);set('customTerms',x.invoice_terms||'Due on Receipt');set('customDueDate',x.invoice_due_date||x.date);set('customSalesperson',x.salesperson);set('customSubject',x.invoice_subject);
+  const restoredSubtotal=restoredItems.reduce((sum,item)=>sum+Number(item.qty||1)*Number(item.rate??0),0);
+  const savedDiscount=Number(x.invoice_discount||0);
+  const legacyReconciliation=(savedItems.length>1 && restoredSubtotal>invoiceTotal+0.009)
+    ? Math.max(savedDiscount,restoredSubtotal-invoiceTotal) : savedDiscount;
+  set('customBillDiscount',restoredSubtotal>0?legacyReconciliation/restoredSubtotal*100:0);set('customBillDiscountRs',legacyReconciliation);window.customDiscountMode='amount';
+  set('customDiscountType','amount');set('customDiscountValue',Number(legacyReconciliation).toFixed(2));
+  set('customInvoicePaymentMode',x.advance_method||linkedSale?.advance_method||(linkedSale?.type==='online'?'online':'cash'));
+  set('customBillShipping',x.invoice_shipping??0);set('customBillReceived',editorReceivedTotal);set('customBillNotes',x.invoice_notes||'');
+  const receivedField=document.getElementById('customBillReceived');
+  if(receivedField){receivedField.readOnly=false;receivedField.title='Enter the cumulative total received to date. Increasing this value records a new payment receipt; reducing it below existing receipts is blocked. You may also use the Payment Received button.';}
+  // Existing invoice keeps its original Previous Balance snapshot.
+  setInvoicePreviousBalance(savedInvoicePreviousBalanceForEdit(x));
+  const dailyOption=document.getElementById('customAddToDailySale');if(dailyOption){dailyOption.checked=true;dailyOption.disabled=true;}
+  const wrap=document.getElementById('customBillItems');wrap.innerHTML='';
+  // Create the first row before restoring data; otherwise the first saved item
+  // has no row to populate and the editor displays a blank item.
+  if(restoredItems.length)addCustomBillItem();
+  restoredItems.forEach((item,i)=>{
+    if(i>0)addCustomBillItem();
+    const row=wrap.querySelectorAll('.custom-bill-item')[i];
+    if(row){
+      const descInput=row.querySelector('.custom-item-desc');
+      descInput.value=item.desc||item.description||'';
+      // Apply catalog metadata first, then restore the invoice's own saved
+      // quantity and rate so later catalog price changes do not alter old invoices.
+      applySavedItemToRow(descInput);
+      const descriptionField=row.querySelector('.custom-item-description');if(descriptionField)descriptionField.value=item.description||'';
+      row.querySelector('.custom-item-qty').value=item.qty||1;
+      row.querySelector('.custom-item-rate').value=item.rate??(Number(item.total||0)/Math.max(Number(item.qty||1),0.000001));
+    }
+  });
+  if(!wrap.children.length)addCustomBillItem();
+  const heading=document.getElementById('customInvoiceHeading');if(heading)heading.textContent='Edit Invoice '+(x.invoice_no||'');
+  const save=document.getElementById('customSaveButton');if(save)save.textContent='✓ Update Invoice';
+  updateCustomBillTotals();
+}
+async function deleteSavedInvoice(id){
+  if(currentUserRole!=='admin'){alert('Only Admin can delete an invoice.');return;}
+  if(previewMode){alert('Preview mode is read-only.');return;}
+  const x=(data.invoices||[]).find(v=>String(v.id)===String(id));if(!x)return;
+  if(!(await window.fozanConfirm('CONFIRM DELETE INVOICE\n\nInvoice: '+(x.invoice_no||'')+'\nCustomer: '+(x.customer||'')+'\nBranch: '+branchName(x.branch_id)+'\nTotal: Rs. '+Number(x.invoice_total??x.amount??0).toLocaleString('en-PK')+'\nOutstanding: Rs. '+Number(x.invoice_balance_due??x.balance_payment??0).toLocaleString('en-PK')+'\n\nThe invoice and linked Bill Generate sale entries will be deleted from this system and cloud. Continue?')))return;
+  const linkedSales=(data.sales||[]).filter(v=>
+    String(v.branch_id||'1')===String(x.branch_id||'1')&&
+    !isBalancePayment(v)&&!v.receipt_kind&&
+    String(v.customer||'').trim().toLocaleLowerCase()===String(x.customer||'').trim().toLocaleLowerCase()&&(
+      (String(x.invoice_no||'').trim()&&String(v.invoice_no||'')===String(x.invoice_no||''))||
+      String(v.invoice_id||'')===String(x.id||'')||
+      saleIsLinkedToSavedInvoice(v,x)||
+      (String(x.invoice_no||'').trim()&&String(v.desc||'').toLocaleLowerCase().includes(('invoice '+String(x.invoice_no||'')).toLocaleLowerCase()))
+    )
+  );
+  if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED){
+    if(!(await cloudDeleteSharedRecord('invoices',id)))return;
+    const saleDeletes=await Promise.all(linkedSales.map(v=>cloudDeleteRow('fozan_sales',v.id)));
+    if(saleDeletes.some(ok=>!ok)){
+      // Restore the invoice cloud row if a linked sale could not be removed.
+      await supabaseClient.from('fozan_shared_records').upsert([{
+        id:'invoices:'+String(x.id),record_type:'invoices',
+        branch_id:String(x.branch_id||'1'),payload:x,updated_at:new Date().toISOString()
+      }],{onConflict:'id'});
+      return;
+    }
+  }
+  data.invoices=data.invoices.filter(v=>String(v.id)!==String(id));
+  data.sales=(data.sales||[]).filter(v=>!linkedSales.some(sale=>String(sale.id)===String(v.id)));
+  persist();renderInvoiceRegister();renderSales();renderDashboard();refreshManagementMenuCounts();
+  if(typeof renderOverallOutstanding==='function')renderOverallOutstanding();
+  if(typeof renderCustomers==='function')renderCustomers();
+}
+function editCustomerHistoryInvoice(saleId){
+  if(currentUserRole!=='admin'&&currentUserRole!=='branch'){alert('Please login first.');return;}
+  if(previewMode){alert('Preview mode is read-only.');return;}
+  const sale=(data.sales||[]).find(v=>String(v.id)===String(saleId));
+  if(!sale){alert('Related Daily Sale record was not found.');return;}
+  const saleBranch=String(sale.branch_id||'1');
+  if(currentUserRole==='branch'&&saleBranch!==String(FOZAN_USERS[currentUserKey]?.branch||'')){
+    alert('You are not allowed to edit an invoice from another branch.');return;
+  }
+  const invoiceNo=String(sale.invoice_no||((String(sale.desc||'').match(/Invoice\s+([A-Z0-9-]+)/i)||[])[1]||'')).trim();
+  const linked=(data.invoices||[]).find(v=>
+    invoiceNo && String(v.invoice_no||'').trim()===invoiceNo &&
+    String(v.branch_id||'1')===saleBranch
+  );
+  if(linked){editSavedInvoice(linked.id);return;}
+  // Legacy Daily Sale-only invoice: keep a temporary editable record in memory.
+  // It enters the saved invoice register only when Update Invoice is pressed.
+  const total=Number(sale.amount||0);
+  const legacy={
+    id:'legacy-edit-'+String(sale.id),branch_id:saleBranch,customer:sale.customer||'',
+    mobile:sale.mobile||'',email:'',company:'',address:'',
+    invoice_no:invoiceNo||('LEGACY-'+String(sale.id)),date:sale.date||nowLocal().date,
+    invoice_due_date:sale.date||nowLocal().date,invoice_terms:'Due on Receipt',
+    salesperson:'',invoice_subject:'',desc:String(sale.desc||sale.item_description||''),
+    invoice_items:[],invoice_qty:1,invoice_subtotal:total,invoice_discount:0,
+    invoice_discount_percent:0,invoice_shipping:0,invoice_total:total,
+    advance_payment:Number(sale.advance_payment||0),
+    balance_payment:Number(sale.balance_payment||Math.max(0,total-Number(sale.advance_payment||0))),
+    advance_method:sale.advance_method||sale.payment_method||'cash',
+    previous_balance:0,invoice_notes:'',daily_sale_added:true,status:'saved',
+    activity_history:[],_legacy_daily_sale_id:sale.id
+  };
+  if(!Array.isArray(data.invoices))data.invoices=[];
+  data.invoices.push(legacy);
+  editSavedInvoice(legacy.id);
+}
+function viewCustomerHistoryInvoice(saleId){
+  const sale=(data.sales||[]).find(v=>String(v.id)===String(saleId));
+  if(!sale){alert('Related Daily Sale record was not found.');return;}
+  const invoiceNo=String(sale.invoice_no||sale.invoice_number||((String(sale.desc||sale.description||'').match(/Invoice\s+([A-Z0-9-]+)/i)||[])[1]||'')).trim();
+  const branch=String(sale.branch_id||'1');
+  // Resolve the exact invoice using immutable record links first. Legacy
+  // invoice-number fallback must also match the customer to avoid cross-linking
+  // another customer's invoice when old invoice numbers are duplicated.
+  const linked=(data.invoices||[]).find(v=>
+    String(v.branch_id||'1')===branch &&
+    (String(sale.linked_invoice_id||'')===String(v.id) ||
+     String(v._legacy_daily_sale_id||'')===String(sale.id) ||
+     (Array.isArray(v.activity_history)?v.activity_history:[]).some(a=>a.kind==='sale_item'&&String(a.sale_id||'')===String(sale.id)))
+  ) || (data.invoices||[]).find(v=>
+    invoiceNo &&
+    String(v.invoice_no||'').trim()===invoiceNo &&
+    String(v.branch_id||'1')===branch &&
+    String(v.customer||'').trim().toLocaleLowerCase()===String(sale.customer||'').trim().toLocaleLowerCase()
+  );
+  if(linked){viewSavedInvoice(linked.id);return;}
   // Legacy invoices may exist only as a Daily Sale entry. Show the saved
   // customer, invoice number, date, description and amount rather than doing nothing.
   const amount=Number(sale.amount||0);
@@ -19,6 +416,7 @@
   modal.dataset.printCustomer=sale.customer||'Customer';
   modal.dataset.printInvoice=invoiceNo||'';
   modal.dataset.printType='invoice';
+  const shareBillButton=document.getElementById('shareBillButton');if(shareBillButton)shareBillButton.style.display='inline-flex';
   const previewHeading=document.querySelector('#billModal .bill-preview-titlebar strong');if(previewHeading)previewHeading.textContent='Invoice Preview';
   const saveButton=document.querySelector('#billModal .bill-modal-actions button.primary');if(saveButton)saveButton.textContent='↓ Save Invoice';
   const printButton=document.querySelector('#billModal .bill-modal-actions button.muted');if(printButton)printButton.textContent='⎙ Print Invoice';
@@ -134,7 +532,12 @@ function viewSavedInvoice(id){
   }
   const items=Array.isArray(x.invoice_items)?x.invoice_items:[];
   const total=Number(x.invoice_total??x.amount??0);
-  const previousBalance=savedInvoicePreviousBalanceForEdit(x);
+  // Recalculate carried-forward dues from the live customer ledger every time
+  // an invoice is previewed. The saved previous_balance is only a snapshot;
+  // it becomes stale after a later Payment Received transaction.
+  const previousBalance=Math.max(0,Number(receivePaymentCustomerDue(
+    x.customer,x.branch_id||'1',x.id
+  )||0));
   const invoiceDue=savedInvoiceOutstanding(x);
   const balance=Math.max(0,Number((previousBalance+invoiceDue).toFixed(2)));
   // Match Invoice Register and Edit Invoice: show the original saved advance,
@@ -215,6 +618,7 @@ function viewSavedInvoice(id){
   document.getElementById('billModal').dataset.printCustomer=x.customer||'Customer';
   document.getElementById('billModal').dataset.printInvoice=x.invoice_no||'';
   document.getElementById('billModal').dataset.printType='invoice';
+    const shareBillButton=document.getElementById('shareBillButton');if(shareBillButton)shareBillButton.style.display='inline-flex';
   const previewHeading=document.querySelector('#billModal .bill-preview-titlebar strong');if(previewHeading)previewHeading.textContent='Invoice Preview';
   const saveButton=document.querySelector('#billModal .bill-modal-actions button.primary');if(saveButton)saveButton.textContent='↓ Save Invoice';
   const printButton=document.querySelector('#billModal .bill-modal-actions button.muted');if(printButton)printButton.textContent='⎙ Print Invoice';
@@ -374,15 +778,15 @@ function fozanSaveBillPDF(){
 window.fozanSaveBillPDF=fozanSaveBillPDF;
 document.addEventListener('keydown',function(event){if(event.key==='Escape'){const modal=document.getElementById('billModal');if(modal&&modal.style.display==='flex')closeBillModal();}});
 
-async function exportData(){
-  if(!currentUserRole){alert('Please login first.');return;}
+async function exportData(isAutomatic=false){
+  if(!currentUserRole){if(!isAutomatic)alert('Please login first.');return false;}
   if(currentUserRole!=='admin'){
-    alert('مکمل دونوں برانچز کا Backup صرف Admin اکاؤنٹ سے بنایا جا سکتا ہے۔ براہِ کرم Admin سے Backup بنوائیں۔');
-    return;
+    if(!isAutomatic)alert('مکمل دونوں برانچز کا Backup صرف Admin اکاؤنٹ سے بنایا جا سکتا ہے۔ براہِ کرم Admin سے Backup بنوائیں۔');
+    return false;
   }
   if(CLOUD_ENABLED && !cloudReady){
-    alert('Cloud data ابھی مکمل load نہیں ہوا۔ پہلے Refresh Cloud کریں، پھر دونوں برانچز کا Backup بنائیں۔');
-    return;
+    if(!isAutomatic)alert('Cloud data ابھی مکمل load نہیں ہوا۔ پہلے Refresh Cloud کریں، پھر دونوں برانچز کا Backup بنائیں۔');
+    return false;
   }
   try{
     // Start with every locally stored section (including invoices and quotes).
@@ -456,11 +860,34 @@ async function exportData(){
     a.href=URL.createObjectURL(blob);
     a.download='fozan-both-branches-full-backup-'+new Date().toISOString().slice(0,10)+'.json';
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);
+    if(isAutomatic){
+      try{localStorage.setItem('fozan_auto_full_backup_last_success',String(Date.now()));}catch(storageError){}
+      console.info('Fozan automatic 3-day backup download started.');
+    }
+    return true;
   }catch(e){
     console.error('Full backup failed:',e);
-    alert('دونوں برانچز کا مکمل Backup نہیں بن سکا۔ Cloud connection چیک کریں اور دوبارہ کوشش کریں۔');
+    if(!isAutomatic)alert('دونوں برانچز کا مکمل Backup نہیں بن سکا۔ Cloud connection چیک کریں اور دوبارہ کوشش کریں۔');
+    else console.warn('Automatic backup could not complete; it will retry while the app remains open.');
+    return false;
   }
 }
+
+// V2.8.250: A full two-branch backup is admin-only. The three-day timer runs
+// while this browser tab is open; browsers cannot download files while the app is closed.
+const FOZAN_AUTO_BACKUP_INTERVAL=3*24*60*60*1000;
+let fozanAutoBackupRunning=false;
+async function checkFozanAutomaticBackup(){
+  if(fozanAutoBackupRunning || currentUserRole!=='admin' || !cloudReady)return;
+  let last=0;
+  try{last=Number(localStorage.getItem('fozan_auto_full_backup_last_success')||0);}catch(e){}
+  // Start the three-day countdown from the first admin session after this feature is installed.
+  if(!last){try{localStorage.setItem('fozan_auto_full_backup_last_success',String(Date.now()));}catch(e){}return;}
+  if(Date.now()-last<FOZAN_AUTO_BACKUP_INTERVAL)return;
+  fozanAutoBackupRunning=true;
+  try{await exportData(true);}finally{fozanAutoBackupRunning=false;}
+}
+setInterval(checkFozanAutomaticBackup,60000);
 function importData(){
   if(!currentUserRole){alert('Please login first.');return;}
   // Any logged-in user can restore a validated full backup covering both branches.
@@ -571,430 +998,3 @@ function renderOverallOutstanding(){
   set('overallDueCount',entries.length+' customer(s) total • '+entries.filter(e=>e.due>0.0001).length+' with pending payment');
   const host=document.getElementById('overallOutstandingList');
   if(!host)return;
-  if(!entries.length){host.innerHTML='<div class="mr-empty">No pending customer payments. All customer accounts are clear.</div>';return;}
-  host.innerHTML=entries.map(e=>`<div class="outstanding-customer">
-    <div class="outstanding-customer-head"><div class="outstanding-customer-name">${esc(e.customer)}</div><div class="outstanding-customer-total">${money(e.due)}</div></div>
-    <div class="outstanding-customer-meta">${activeBranch==='all'?esc(branchName(e.branch))+' • ':''}${e.bills?e.bills+' unpaid bill(s) • Oldest bill: '+esc(e.oldestDate||'Date not available'):'No pending invoices • Account clear'}</div>
-    <div class="outstanding-breakdown"><span class="credit-chip">Credit: ${money(e.credit)}</span><span class="balance-chip">Balance: ${money(e.balance)}</span></div>
-  </div>`).join('');
-}
-function startMonthlyDuesAutoScroll(){
-  const host=document.getElementById('monthlyDues');
-  if(!host)return;
-  if(window.monthlyDuesScrollTimer)clearInterval(window.monthlyDuesScrollTimer);
-  window.monthlyDuesScrollTimer=setInterval(()=>{
-    const panel=document.querySelector('.monthly-dues-content');
-    if(!panel || panel.scrollHeight<=panel.clientHeight+8)return;
-    const atBottom=panel.scrollTop+panel.clientHeight>=panel.scrollHeight-5;
-    panel.scrollTo({top:atBottom?0:panel.scrollTop+Math.max(80,panel.clientHeight*0.55),behavior:'smooth'});
-  },4000);
-}
-
-window.addEventListener('load',()=>{setTimeout(renderOverallOutstanding,1200);setTimeout(startMonthlyDuesAutoScroll,2500);});
-window.addEventListener('beforeunload',()=>localStorage.setItem(KEY,JSON.stringify(data)));
-
-// Add in-page Back controls without reloading or refreshing the HTML.
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureManagementBackButtons);else ensureManagementBackButtons();
-</script>
-
-
-
-<div id="creditDetailsModal" aria-hidden="true" onclick="if(event.target===this)closeCreditDetails()">
-  <div class="credit-details-box" role="dialog" aria-modal="true" aria-labelledby="creditDetailsTitle">
-    <div class="credit-details-head">
-      <h2 id="creditDetailsTitle">All Credit Customers</h2>
-      <button class="credit-details-close" type="button" onclick="closeCreditDetails()">Close ✕</button>
-    </div>
-    <div class="credit-details-body" id="creditDetailsContent"></div>
-  </div>
-</div>
-
-
-</div><div class="fozan-autocomplete-menu" style="display: none; position: fixed; z-index: 12000; max-height: 230px; overflow: auto; background: rgb(255, 255, 255); border: 1px solid rgb(216, 224, 234); border-radius: 9px; box-shadow: rgba(20, 36, 59, 0.19) 0px 8px 25px; padding: 4px;"></div><div class="fozan-autocomplete-menu" style="display: none; position: fixed; z-index: 12000; max-height: 230px; overflow: auto; background: rgb(255, 255, 255); border: 1px solid rgb(216, 224, 234); border-radius: 9px; box-shadow: rgba(20, 36, 59, 0.19) 0px 8px 25px; padding: 4px;"></div>
-<style>
-.expense-workspace-tabs{display:flex;gap:9px;margin:4px 0 17px;padding:5px;background:#f2f4f7;border-radius:12px}
-.expense-tab{flex:1;padding:12px 15px;background:transparent;color:#4b5563;font-weight:800;border:1px solid transparent}
-.expense-tab.active{background:linear-gradient(110deg,#f58220,#ff9b38);color:white;box-shadow:0 5px 13px #f5822038}
-.expense-category-chips{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 16px}
-.expense-category-chip{background:#fff4e9;border:1px solid #f5d2b5;color:#9b4b0a;border-radius:20px;padding:7px 11px;font-size:11px;font-weight:800}
-#generalExpenseSection .payroll-branch-head{margin-bottom:14px}
-#generalExpenseSection .payroll-table-wrap{overflow:auto}
-#generalExpenseSection table{min-width:680px}
-#generalExpenseSection .expense-row-actions{display:flex;gap:5px}
-#generalExpenseSection .general-expense-entry-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#generalExpenseSection .general-expense-entry-head h3{margin-right:auto}
-#generalExpenseSection .general-expense-open-btn{font-weight:800;padding:9px 14px;white-space:nowrap}
-#generalExpenseEntryPanel{padding:14px;margin:10px 0 16px;border:1px solid #e7e9ed;border-top:3px solid #f58220;border-radius:12px;background:#fffaf5}
-@media(max-width:600px){.expense-tab{padding:10px 6px;font-size:12px}}
-
-/* Invoice preview window controls and separate print/PDF actions */
-#billModal .bill-preview-window{display:flex!important;flex-direction:column!important;overflow:hidden!important}
-#billModal .bill-preview-titlebar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;background:linear-gradient(110deg,#202b3d,#34445d);border-bottom:3px solid #f58220;color:#fff}
-#billModal .bill-preview-titlebar strong{font-size:14px;letter-spacing:.2px}
-#billModal .bill-preview-window-controls{display:flex;gap:6px;align-items:center}
-#billModal .bill-preview-window-btn{width:30px;height:28px;min-width:30px;padding:0;border:1px solid #64748b;border-radius:7px;background:#46546a;color:#fff;font-size:18px;line-height:1;font-weight:800}
-#billModal .bill-preview-window-btn.close{background:#dc3545;border-color:#f16b78;font-size:21px}
-#billModal .bill-preview-window-btn:hover{filter:brightness(1.15)}
-#billModal .bill-modal-actions{display:flex;justify-content:flex-end;gap:9px;flex:0 0 auto;padding:12px 18px;background:#f4f7fa;border-top:1px solid #dce4ec}
-#billModal .bill-modal-actions button{min-width:112px;font-weight:700}
-#billModal.bill-preview-minimized .bill-preview-window{height:auto!important;max-height:none!important}
-#billModal.bill-preview-minimized .bill-paper,#billModal.bill-preview-minimized .bill-modal-actions{display:none!important}
-#billModal.bill-preview-maximized{padding:0!important}
-#billModal.bill-preview-maximized .bill-preview-window{width:100%!important;height:100%!important;max-height:100%!important;border-radius:0!important}
-@media(max-width:650px){#billModal .bill-modal-actions{padding:10px;gap:7px}#billModal .bill-modal-actions button{flex:1;min-width:0}}
-</style>
-<script>
-const FOZAN_EXPENSE_CATEGORY_KEY='fozan_general_expense_categories_v1';
-let fozanExpenseCategories=(()=>{try{const a=JSON.parse(localStorage.getItem(FOZAN_EXPENSE_CATEGORY_KEY)||'null');return Array.isArray(a)&&a.length?a:['Rent & Utilities','Salaries & Wages','Printing Materials','Office & Stationery','Maintenance & Repair','Marketing & Advertisement','Transport & Fuel','Other Expenses'];}catch(e){return ['Rent & Utilities','Salaries & Wages','Printing Materials','Office & Stationery','Maintenance & Repair','Marketing & Advertisement','Transport & Fuel','Other Expenses'];}})();
-let editingGeneralExpenseId=null;
-function switchExpenseWorkspace(which){
-  if(currentUserRole!=='admin')return alert('Admin access required.');
-  const staff=which==='staff';
-  document.getElementById('staffSalarySection').style.display=staff?'':'none';
-  document.getElementById('generalExpenseSection').style.display=staff?'none':'';
-  document.getElementById('staffTabBtn').classList.toggle('active',staff);
-  document.getElementById('generalTabBtn').classList.toggle('active',!staff);
-  if(!staff){const m=document.getElementById('generalExpenseMonth');if(m&&!m.value)m.value=currentMonthKey();const d=document.getElementById('generalExpenseDate');if(d&&!d.value)d.value=nowLocal().date;renderGeneralExpenseCategories();renderGeneralExpenses();}
-}
-function saveExpenseCategoryList(){localStorage.setItem(FOZAN_EXPENSE_CATEGORY_KEY,JSON.stringify(fozanExpenseCategories));}
-async function manageExpenseCategories(){
-  if(currentUserRole!=='admin')return alert('Admin access required.');
-  const action=await window.fozanPrompt('Category Management:\n1 = Add category\n2 = Rename category\n3 = Delete category\n\nEnter 1, 2 or 3:','');if(action===null)return;
-  if(action==='1'){const name=await window.fozanPrompt('New category name:','');if(name&&name.trim()){if(fozanExpenseCategories.some(x=>x.toLowerCase()===name.trim().toLowerCase()))return alert('Category already exists.');fozanExpenseCategories.push(name.trim());}}
-  else if(action==='2'){const old=await window.fozanPrompt('Exact category name to rename:\n'+fozanExpenseCategories.join(', '),'');if(old===null)return;const i=fozanExpenseCategories.findIndex(x=>x.toLowerCase()===old.trim().toLowerCase());if(i<0)return alert('Category not found.');const name=await window.fozanPrompt('New category name:',fozanExpenseCategories[i]);if(name&&name.trim())fozanExpenseCategories[i]=name.trim();}
-  else if(action==='3'){const old=await window.fozanPrompt('Exact category name to delete:\n'+fozanExpenseCategories.join(', '),'');if(old===null)return;const i=fozanExpenseCategories.findIndex(x=>x.toLowerCase()===old.trim().toLowerCase());if(i<0)return alert('Category not found.');if(!(await window.fozanConfirm('Delete category "'+fozanExpenseCategories[i]+'"? Existing expense entries will remain in the register.')))return;fozanExpenseCategories.splice(i,1);if(!fozanExpenseCategories.length)fozanExpenseCategories=['Other'];}
-  else return alert('Please enter 1, 2 or 3.');
-  saveExpenseCategoryList();renderGeneralExpenseCategories();renderGeneralExpenses();
-}
-function renderGeneralExpenseCategories(){
-  const select=document.getElementById('generalExpenseCategory');if(select){const current=select.value;select.innerHTML=fozanExpenseCategories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');if(fozanExpenseCategories.includes(current))select.value=current;}
-  const chips=document.getElementById('generalExpenseCategoryChips');if(chips)chips.innerHTML=fozanExpenseCategories.map(x=>'<span class="expense-category-chip">'+esc(x)+'</span>').join('');
-}
-function generalExpenseMeta(desc){if(desc&&typeof desc==='object')return {category:desc.category||'Uncategorized',description:String(desc.desc||'')};const m=String(desc||'').match(/^\[\[FOZAN_CAT:([^\]]+)\]\]\s*/);if(!m)return {category:'Uncategorized',description:String(desc||'')};let category='Uncategorized';try{category=decodeURIComponent(m[1]);}catch(e){}return {category,description:String(desc||'').slice(m[0].length)};}
-function toggleGeneralExpenseForm(forceOpen){
-  const panel=document.getElementById('generalExpenseEntryPanel');
-  const button=document.querySelector('.general-expense-open-btn');
-  if(!panel)return;
-  const open=typeof forceOpen==='boolean'?forceOpen:panel.style.display==='none';
-  panel.style.display=open?'':'none';
-  if(button)button.textContent=open?'− Close Expense Form':'＋ Add Expense';
-  if(open){const date=document.getElementById('generalExpenseDate');if(date&&!date.value)date.value=nowLocal().date;document.getElementById('generalExpenseAmount')?.focus();}
-}
-function resetGeneralExpenseForm(){editingGeneralExpenseId=null;['generalExpenseAmount','generalExpenseDesc'].forEach(id=>document.getElementById(id).value='');document.getElementById('generalExpenseDate').value=nowLocal().date;}
-function saveGeneralExpense(){
-  if(currentUserRole!=='admin')return alert('Admin access required.');if(previewMode)return alert('Preview mode is read-only.');
-  const amount=Number(document.getElementById('generalExpenseAmount').value),category=document.getElementById('generalExpenseCategory').value,description=document.getElementById('generalExpenseDesc').value.trim(),date=document.getElementById('generalExpenseDate').value,branch_id=document.getElementById('generalExpenseBranchEntry').value;
-  if(!(amount>0))return alert('Please enter a valid amount.');if(!date)return alert('Please select expense date.');if(!category)return alert('Please add/select an expense category.');
-  const obj={amount,desc:'[[FOZAN_CAT:'+encodeURIComponent(category)+']] '+description,date,time:nowLocal().time};
-  if(editingGeneralExpenseId){const x=data.expenses.find(v=>String(v.id)===String(editingGeneralExpenseId));if(!x)return alert('Expense not found.');Object.assign(x,obj);}
-  else data.expenses.push({id:uid(),branch_id,...obj});
-  persist();resetGeneralExpenseForm();toggleGeneralExpenseForm(false);renderGeneralExpenses();renderDashboard();renderSales();
-}
-function editGeneralExpense(id){if(currentUserRole!=='admin')return;const x=data.expenses.find(v=>String(v.id)===String(id));if(!x)return;toggleGeneralExpenseForm(true);const meta=generalExpenseMeta(x);editingGeneralExpenseId=x.id;document.getElementById('generalExpenseAmount').value=x.amount;document.getElementById('generalExpenseCategory').value=meta.category;document.getElementById('generalExpenseDesc').value=meta.description;document.getElementById('generalExpenseDate').value=x.date||nowLocal().date;document.getElementById('generalExpenseBranchEntry').value=String(x.branch_id||'1');}
-async function deleteGeneralExpense(id){if(currentUserRole!=='admin')return;if(previewMode)return alert('Preview mode is read-only.');const x=data.expenses.find(v=>String(v.id)===String(id));if(!x)return;if(!(await window.fozanConfirm('Delete this general expense?')))return;data.expenses=data.expenses.filter(v=>String(v.id)!==String(id));if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED)cloudDeleteRow('fozan_expenses',id);persist();renderGeneralExpenses();renderDashboard();renderSales();}
-function renderGeneralExpenses(){
-  if(currentUserRole!=='admin')return;renderGeneralExpenseCategories();const month=document.getElementById('generalExpenseMonth')?.value||currentMonthKey(),branch=document.getElementById('generalExpenseBranch')?.value||'all';
-  const rows=data.expenses.filter(x=>String(x.date||'').slice(0,7)===month&&(branch==='all'||String(x.branch_id||'1')===branch)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
-  const total=rows.reduce((n,x)=>n+Number(x.amount||0),0);document.getElementById('generalExpenseTotal').textContent=money(total);
-  const host=document.getElementById('generalExpenseTable');if(!rows.length){host.innerHTML='<div class="empty">No general expenses for this month.</div>';return;}
-  host.innerHTML='<table><thead><tr><th>Date</th><th>Branch</th><th>Category</th><th>Description</th><th>Amount</th><th>Actions</th></tr></thead><tbody>'+rows.map(x=>{const m=generalExpenseMeta(x);return '<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(branchName(x.branch_id||'1'))+'</td><td><b>'+esc(m.category)+'</b></td><td>'+esc(m.description||'—')+'</td><td class="expense"><b>'+money(x.amount)+'</b></td><td><div class="expense-row-actions"><button class="muted" onclick="editGeneralExpense(\''+String(x.id).replace(/'/g,"\'")+'\')">Edit</button><button class="danger" onclick="deleteGeneralExpense(\''+String(x.id).replace(/'/g,"\'")+'\')">Delete</button></div></td></tr>';}).join('')+'</tbody></table>';
-}
-document.addEventListener('DOMContentLoaded',()=>{try{previewStaffSalary();}catch(e){}});
-</script>
-
-
-<style>
-/* Compact centered full-workspace tabs: retain the full page, with a little breathing room. */
-.side-view.active{
-  padding:18px!important;
-  align-items:center!important;
-  justify-content:center!important;
-  overflow:auto!important;
-}
-.side-view.active > :first-child{
-  width:min(96vw, 1480px)!important;
-  max-width:1480px!important;
-  height:min(92vh, 980px)!important;
-  max-height:92vh!important;
-  min-height:0!important;
-  margin:auto!important;
-  overflow:auto!important;
-  border-radius:12px!important;
-  box-shadow:0 16px 48px #10182735!important;
-}
-.side-view.active .zoho-customer-page,
-.side-view.active .zoho-item-page{
-  height:100%!important;
-  max-height:100%!important;
-  overflow:hidden!important;
-}
-.side-view.active .zoho-customer-scroll,
-.side-view.active .zoho-item-scroll{
-  min-height:0!important;
-  overflow:auto!important;
-}
-@media(max-width:700px){
-  .side-view.active{padding:8px!important}
-  .side-view.active > :first-child{
-    width:calc(100vw - 16px)!important;
-    height:calc(100vh - 16px)!important;
-    max-height:calc(100vh - 16px)!important;
-  }
-}
-
-</style>
-
-
-<div id="fozanNoticeOverlay" role="dialog" aria-modal="true" aria-labelledby="fozanNoticeTitle">
-  <div class="fozan-notice-box">
-    <div class="fozan-notice-head" id="fozanNoticeTitle">FOZAN Printing Press</div>
-    <div class="fozan-notice-message" id="fozanNoticeMessage"></div>
-    <div id="fozanNoticeInputWrap" style="display:none;padding:0 20px 16px"><input id="fozanNoticeInput" type="text" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;outline-color:#f58220"></div>
-    <div class="fozan-notice-actions" style="gap:10px"><button type="button" id="fozanNoticeCancel" style="display:none;background:#e5e7eb;color:#263244">Cancel</button><button type="button" id="fozanNoticeOk">OK</button></div>
-  </div>
-</div>
-<script>
-(function(){
-  const overlay=document.getElementById('fozanNoticeOverlay');
-  const message=document.getElementById('fozanNoticeMessage');
-  const ok=document.getElementById('fozanNoticeOk');
-  const cancel=document.getElementById('fozanNoticeCancel');
-  const title=document.getElementById('fozanNoticeTitle');
-  const inputWrap=document.getElementById('fozanNoticeInputWrap');
-  const input=document.getElementById('fozanNoticeInput');
-  let active=null, queue=[];
-  function next(){
-    if(active||!queue.length||!overlay)return;
-    active=queue.shift();
-    message.textContent=active.message;
-    title.textContent=active.kind==='confirm'?'FOZAN Printing Press — Confirmation':active.kind==='prompt'?'FOZAN Printing Press — Enter Details':'FOZAN Printing Press';
-    cancel.style.display=(active.kind==='confirm'||active.kind==='prompt')?'':'none';
-    inputWrap.style.display=active.kind==='prompt'?'':'none';
-    input.value=active.kind==='prompt'?(active.defaultValue||''):'';
-    overlay.classList.add('open');
-    if(active.kind==='prompt'){input.focus();input.select();}else ok.focus();
-  }
-  function finish(result){
-    if(!active)return;
-    const done=active.resolve;
-    active=null;
-    overlay.classList.remove('open');
-    inputWrap.style.display='none';
-    done(result);
-    setTimeout(next,0);
-  }
-  ok.addEventListener('click',()=>finish(active?.kind==='prompt'?input.value:true));
-  cancel.addEventListener('click',()=>finish(false));
-  document.addEventListener('keydown',e=>{
-    if(!active)return;
-    if(e.key==='Escape'&&(active.kind==='confirm'||active.kind==='prompt')){e.preventDefault();finish(active.kind==='prompt'?null:false);}
-    else if(e.key==='Enter'){e.preventDefault();finish(active.kind==='prompt'?input.value:true);}
-  });
-  window.alert=function(text){return new Promise(resolve=>{queue.push({kind:'alert',message:String(text??''),resolve:()=>resolve()});next();});};
-  window.fozanConfirm=function(text){return new Promise(resolve=>{queue.push({kind:'confirm',message:String(text??''),resolve});next();});};
-  window.fozanPrompt=function(text,defaultValue=''){return new Promise(resolve=>{queue.push({kind:'prompt',message:String(text??''),defaultValue:String(defaultValue??''),resolve});next();});};
-})();
-</script>
-
-
-<div id="fozanPasswordResetModal" style="display:none;position:fixed;inset:0;z-index:300000;background:#101827dd;align-items:center;justify-content:center;padding:18px;font-family:Arial,sans-serif">
-  <div style="background:#fff;width:min(420px,100%);padding:26px;border-radius:16px;box-shadow:0 18px 48px #0006">
-    <h2 style="margin:0 0 8px;color:#172033">Set New Password</h2>
-    <p style="color:#64748b;font-size:14px">Enter a new password for your Fozan account.</p>
-    <label for="fozanNewPassword">New Password</label>
-    <input id="fozanNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px">
-    <label for="fozanConfirmNewPassword">Confirm New Password</label>
-    <input id="fozanConfirmNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Re-enter new password" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px">
-    <button type="button" onclick="saveFozanNewPassword()" style="width:100%;padding:12px;background:#f58220;color:#fff;border:0;border-radius:8px;font-weight:700;cursor:pointer">Update Password</button>
-    <div id="fozanResetMessage" role="status" style="margin-top:12px;color:#b45309;font-size:13px"></div>
-  </div>
-</div>
-<script>
-(function(){
-  if(!supabaseClient)return;
-  const resetModal=document.getElementById('fozanPasswordResetModal');
-  const showReset=()=>{if(resetModal){resetModal.style.display='flex';document.body.classList.remove('fozan-authenticated');}};
-  supabaseClient.auth.onAuthStateChange((event)=>{
-    if(event==='PASSWORD_RECOVERY')setTimeout(showReset,0);
-  });
-  window.addEventListener('load',async()=>{
-    const isRecovery=new URLSearchParams(window.location.search).get('fozan-recovery')==='1'||window.location.hash.includes('type=recovery');
-    if(isRecovery){
-      try{const {data}=await supabaseClient.auth.getSession();if(data.session)showReset();}catch(e){console.error(e);}
-      return;
-    }
-    try{
-      const {data,error}=await supabaseClient.auth.getSession();
-      // V2.8.196 security fix: never auto-enter the application from a saved
-      // session or legacy sessionStorage key. Require a fresh password login.
-      try{sessionStorage.removeItem('fozan_user_session');}catch(e){}
-      if(!error && data.session){
-        await supabaseClient.auth.signOut();
-      }
-      document.body.classList.remove('fozan-authenticated','admin-role');
-      const login=document.getElementById('fozanLogin');
-      if(login)login.style.display='flex';
-      document.documentElement.classList.remove('fozan-session-restoring');
-    }catch(e){console.error('Could not restore Supabase session:',e);}
-  });
-})();
-</script>
-<style>\n
-/* Add Invoice window controls styled to match the Invoice Management title bar */
-body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-topbar{
-  background:linear-gradient(110deg,#172235 0%,#202b3d 100%)!important;
-  border:1px solid #344258!important;border-bottom:3px solid #f58220!important;
-  border-radius:12px!important;color:#fff!important;
-  min-height:58px;padding:10px 14px!important;margin:0 0 18px!important;
-  box-shadow:0 5px 16px #11182722!important;gap:12px!important
-}
-body.invoice-workspace-active .zoho-invoice-heading .bill-icon{
-  width:32px!important;height:32px!important;flex:0 0 32px!important;
-  display:grid!important;place-items:center!important;border-radius:8px!important;
-  background:#ffffff18!important;color:#ffad63!important;font-size:17px!important
-}
-body.invoice-workspace-active .zoho-invoice-heading h3{color:#fff!important;font-weight:800!important}
-body.invoice-workspace-active .zoho-invoice-actions{margin-left:auto;flex-wrap:nowrap}
-.add-invoice-window-controls{display:flex;align-items:center;gap:6px;flex:0 0 auto}
-.add-invoice-window-btn{
-  width:31px;height:31px;min-width:31px;padding:0;border-radius:7px;
-  display:grid;place-items:center;font-size:17px;font-weight:800;line-height:1;
-  color:#fff;background:#40516a;border:1px solid #596b84;box-shadow:none
-}
-.add-invoice-window-btn.minimize{background:#40516a}
-.add-invoice-window-btn.maximize{background:#40516a}
-.add-invoice-window-btn.close{background:#e63750;border-color:#f05a6d}
-.add-invoice-window-btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
-body.invoice-workspace-active.add-invoice-minimized #billGeneratorPanel .bill-generator-content{display:none!important}
-body.invoice-workspace-active.add-invoice-windowed #billGeneratorPanel{
-  inset:4vh 4vw!important;width:92vw!important;height:92vh!important;
-  border:1px solid #cbd3de!important;border-radius:14px!important;
-  box-shadow:0 18px 60px #0005!important
-}
-body.invoice-workspace-active.add-invoice-windowed #billGeneratorPanel .zoho-invoice-topbar{
-  top:0!important;border-radius:10px!important
-}
-@media(max-width:760px){
- body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-topbar{flex-wrap:wrap;gap:8px!important}
- body.invoice-workspace-active .zoho-invoice-actions{margin-left:0;order:3;width:100%;flex-wrap:wrap}
- .add-invoice-window-controls{margin-left:auto}
-}
-\n</style><script>
-(function(){
-  function bindDailySaleSavedItems(){
-    const customer=document.getElementById('sCustomer');
-    const desc=document.getElementById('sDesc');
-    const qty=document.getElementById('sQty');
-    const amount=document.getElementById('sAmount');
-    if(customer){
-      ['input','change'].forEach(ev=>customer.addEventListener(ev,()=>{
-        refreshCustomerDescriptionSuggestions();
-        applySavedItemToDailySale();
-      }));
-    }
-    if(desc){
-      ['input','change'].forEach(ev=>desc.addEventListener(ev,applySavedItemToDailySale));
-    }
-    if(qty)qty.addEventListener('input',updateDailySaleSavedItemPrice);
-    if(amount)amount.addEventListener('input',()=>{
-      const d=document.getElementById('sDesc');
-      if(!d?.dataset.savedItemId)return;
-      const type=document.getElementById('sType')?.value||'';
-      if(type==='cash_balance'||type==='online_balance'){
-        const total=Number(d.dataset.savedItemTotal||0);
-        const received=Math.max(0,Number(amount.value||0));
-        const balance=document.getElementById('sBalancePayment');
-        if(balance)balance.value=String(Math.max(0,total-received));
-      }
-    });
-    const type=document.getElementById('sType');
-    if(type)type.addEventListener('change',()=>{
-      if(document.getElementById('sDesc')?.dataset.savedItemId)updateDailySaleSavedItemPrice();
-    });
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindDailySaleSavedItems);
-  else bindDailySaleSavedItems();
-})();
-</script>
-
-<style id="fozan-invoice-alignment-final">
-/* One shared five-track grid: four aligned data columns plus a dedicated delete-button rail. */
-body.invoice-workspace-active #billGeneratorPanel .invoice-items-header,
-body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
-  display:grid!important;
-  grid-template-columns:minmax(0,52fr) minmax(0,15fr) minmax(0,17fr) minmax(0,16fr) 32px!important;
-  width:100%!important;
-  max-width:100%!important;
-  column-gap:0!important;
-  box-sizing:border-box!important;
-}
-body.invoice-workspace-active #billGeneratorPanel .invoice-items-header{
-  align-items:stretch!important;
-}
-body.invoice-workspace-active #billGeneratorPanel .invoice-items-header span{
-  min-width:0!important;
-  box-sizing:border-box!important;
-}
-body.invoice-workspace-active #billGeneratorPanel .invoice-items-header::after{
-  content:""!important;
-  display:block!important;
-  grid-column:5!important;
-  grid-row:1!important;
-  border-left:1px solid #91c4f7!important;
-  background:#eff7fd!important;
-}
-body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
-  position:relative!important;
-  grid-template-rows:minmax(42px,auto) minmax(42px,auto)!important;
-  align-items:stretch!important;
-  margin:0!important;
-  padding:0!important;
-  overflow:visible!important;
-  box-sizing:border-box!important;
-}
-body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item>.custom-item-desc{
-  grid-column:1!important;grid-row:1!important;
-  box-sizing:border-box!important;width:100%!important;min-width:0!important;
-}
-body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item>.custom-item-description{
-  grid-column:1!important;grid-row:2!important;
-  box-sizing:border-box!important;width:100%!important;min-width:0!important;
-}
-body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields{
-  display:contents!important;
-}
-body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields>div:first-child{
-  grid-column:2!important;grid-row:1 / span 2!important;
-  box-sizing:border-box!important;min-width:0!important;
-}
-body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields>div:nth-child(2){
-  grid-column:3!important;grid-row:1 / span 2!important;
-  box-sizing:border-box!important;min-width:0!important;
-}
-body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-line-amount{
-  grid-column:4!important;grid-row:1 / span 2!important;
-  box-sizing:border-box!important;min-width:0!important;
-  white-space:normal!important;overflow-wrap:anywhere!important;
-  align-items:center!important;
-}
-body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item>.custom-remove-item{
-  grid-column:5!important;grid-row:1 / span 2!important;
-  position:static!important;inset:auto!important;transform:none!important;float:none!important;
-  justify-self:center!important;align-self:center!important;
-  z-index:5!important;width:25px!important;min-width:25px!important;height:25px!important;
-  margin:0!important;padding:0!important;display:flex!important;
-  align-items:center!important;justify-content:center!important;
-  border:1px solid #fecaca!important;border-radius:5px!important;
-  background:#fff1f2!important;color:#dc2626!important;
-  font-size:18px!important;font-weight:700!important;line-height:1!important;cursor:pointer!important;
-}
-body.invoice-workspace-active #billGeneratorPanel .custom-item-qty,
-body.invoice-workspace-active #billGeneratorPanel .custom-item-rate{
-  width:100%!important;max-width:100%!important;box-sizing:border-box!important;
-}
-/* Keep discount/payment inputs on one consistent row and totals in a tidy 3x2 grid. */
-body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields{
-  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  gap:12px!important;max-width:none!important;width:100%!important;align-items:end!important;
-}
-body.invoice-workspace-active #billGeneratorPanel .custom-live-totals{

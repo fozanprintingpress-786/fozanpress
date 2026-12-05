@@ -1,3 +1,399 @@
+    unitLine.className='custom-item-unit-line';
+    qty.insertAdjacentElement('afterend',unitLine);
+  }
+  const cleanUnit=String(unit||'').trim();
+  if(label)label.textContent='Quantity';
+  if(qty)qty.setAttribute('aria-label',cleanUnit?'Quantity in '+cleanUnit:'Quantity');
+  if(unitLine){unitLine.textContent=cleanUnit;unitLine.style.display=cleanUnit?'block':'none';}
+}
+function applySavedItemToRow(input,closeOptions=false){
+  const rowForMenu=input.closest('.custom-bill-item');const menuForMenu=rowForMenu?.querySelector('.custom-saved-item-list');
+  if(closeOptions){
+    if(menuForMenu){menuForMenu.style.display='none';menuForMenu.setAttribute('aria-hidden','true');}
+  }else if(menuForMenu&&document.activeElement===input){
+    showSavedItemOptions(input);
+  }
+  const item=findSavedItemByName(input.value);
+  const row=input.closest('.custom-bill-item');if(!row)return;
+  updateCustomQtyUnitLabel(row,item?.unit||'');
+  // Remove the duplicated helper line below the item field. The actual item
+  // description remains in its description textarea, and unit remains under Qty.
+  row.querySelector('.saved-item-detail')?.remove();
+  if(!item){
+    input.title='';delete input.dataset.itemDescription;
+    updateCustomBillTotals();return;
+  }
+  const rate=row.querySelector('.custom-item-rate');if(rate)rate.value=Number(item.rate||0);
+  const descriptionField=row.querySelector('.custom-item-description');if(descriptionField)descriptionField.value=item.description||'';
+  input.title=item.description||'';input.dataset.itemDescription=item.description||'';
+  updateCustomBillTotals();
+}
+function updateQuoteCreateButton(branchId){
+  const button=document.getElementById('quoteCreateButton');
+  if(button)button.disabled=!['1','2'].includes(String(branchId||''));
+}
+function startQuoteFromBranch(){
+  const selector=document.getElementById('quoteCreateBranch');
+  const branchId=String(selector?.value||'');
+  if(!['1','2'].includes(branchId)){alert('Please select Head Office or Bahria Enclave first.');return;}
+  if(currentUserRole==='branch'){
+    const ownBranch=String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1');
+    if(branchId!==ownBranch){alert('You can only create quotations for your assigned branch.');return;}
+  }
+  if(typeof changeBranch==='function'&&String(activeBranch)!==branchId)changeBranch(branchId);
+  openQuoteWorkspace();
+}
+function openQuoteWorkspace(){
+  window.editingSavedQuoteId='';
+  if(activeBranch==='all'){alert('Quote banane ke liye pehle Head Office ya Bahria Enclave select karein.');return;}
+  openInvoiceWorkspace('quote');
+  // openInvoiceWorkspace/resetInvoiceBuilderForNew already reserves and shows
+  // the next quote number; do not increment the counter a second time.
+  refreshSavedItemDatalist();
+  const dueLabel=document.getElementById('customDueDate');if(dueLabel)dueLabel.value='';
+  const received=document.getElementById('customBillReceived');if(received)received.value='0';
+  const heading=document.getElementById('customInvoiceHeading');if(heading)heading.textContent='Add Quote';
+}
+function renderQuoteRegister(){
+  if(!Array.isArray(data.quotes))data.quotes=[];
+  const list=document.getElementById('quoteRegisterList');if(!list)return;
+  const createBranch=document.getElementById('quoteCreateBranch');
+  if(createBranch){
+    if(currentUserRole==='branch'){
+      const own=String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1');
+      createBranch.value=own;createBranch.disabled=true;updateQuoteCreateButton(own);
+    }else{
+      createBranch.disabled=false;
+      if(!['1','2'].includes(createBranch.value))updateQuoteCreateButton('');
+    }
+  }
+  const branchFilter=document.getElementById('quoteBranchFilter');
+  let branch='all';
+  if(currentUserRole==='branch'){
+    // Branch accounts can only see quotations belonging to their own office.
+    branch=String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1');
+    if(branchFilter){branchFilter.value=branch;branchFilter.disabled=true;}
+  }else if(currentUserRole==='admin'){
+    // Admin can switch between Head Office, Bahria Enclave, or both offices.
+    if(branchFilter){branchFilter.disabled=false;if(!['all','1','2'].includes(branchFilter.value))branchFilter.value=activeBranch==='all'?'all':String(activeBranch||'1');branch=branchFilter.value||'all';}
+  }else if(branchFilter){
+    branchFilter.value='all';branchFilter.disabled=true;
+  }
+  const visibleQuotes=data.quotes.filter(x=>branch==='all'||String(x.branch_id||'1')===branch);
+  const count=document.getElementById('quoteNavCount');if(count)count.textContent=String(visibleQuotes.length);
+  const q=(document.getElementById('quoteSearch')?.value||'').trim().toLowerCase();
+  const rows=visibleQuotes.filter(x=>(!q||[x.quote_no,x.customer,x.mobile,x.company].some(v=>String(v||'').toLowerCase().includes(q))))
+    .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  list.innerHTML=rows.length?'<div style="overflow-x:auto"><table class="invoice-register-table"><thead><tr><th>Quote #</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Branch</th><th>Total</th><th>Expiry</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td><b>'+esc(x.quote_no||'')+'</b></td><td>'+esc(x.date||'')+'</td><td>'+esc(x.customer||'')+'</td><td>'+esc(x.mobile||'—')+'</td><td>'+esc(branchName(x.branch_id))+'</td><td>'+money(x.quote_total||0)+'</td><td>'+esc(x.expiry_date||'—')+'</td><td style="white-space:nowrap;display:flex;gap:6px;align-items:center;"><button class="invoice-view-btn" data-id="'+esc(x.id)+'" onclick="viewSavedQuote(this.dataset.id)">View / Print</button><button type="button" data-id="'+esc(x.id)+'" onclick="editSavedQuote(this.dataset.id)" style="background:#2563a6;color:#fff;border:1px solid #2563a6;border-radius:6px;padding:7px 10px;font-weight:700;cursor:pointer;" '+(x.converted_invoice_id?'disabled title="Converted quotation cannot be edited"':'')+'>Edit</button><button type="button" data-id="'+esc(x.id)+'" onclick="convertSavedQuoteToInvoice(this.dataset.id)" style="background:#16834a;color:#fff;border:1px solid #16834a;border-radius:6px;padding:7px 10px;font-weight:700;cursor:pointer;" '+(x.converted_invoice_id?'disabled title="Already converted"':'')+'>'+(x.converted_invoice_id?'Converted':'Convert to Invoice')+'</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">No matching saved quotes for '+(branch==='all'?'either branch':esc(branchName(branch)))+'.</div>';
+}
+function editSavedQuote(id){
+  if(currentUserRole!=='admin'&&currentUserRole!=='branch'){alert('Please login first.');return;}
+  if(previewMode){alert('Preview mode is read-only.');return;}
+  const q=(data.quotes||[]).find(v=>String(v.id)===String(id));if(!q)return;
+  if(q.converted_invoice_id){alert('This quotation has already been converted to an invoice and cannot be edited.');return;}
+  if(currentUserRole==='branch'&&String(q.branch_id||'1')!==String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1')){alert('You can only edit quotations belonging to your own branch.');return;}
+  if(!canMutateRecord(q,'quote'))return;
+  if(String(activeBranch)!==String(q.branch_id||'1')&&typeof changeBranch==='function')changeBranch(String(q.branch_id||'1'));
+  openInvoiceWorkspace('quote');
+  window.editingSavedQuoteId=q.id;
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.value=value??'';};
+  set('customCustomerName',q.customer);set('customCustomerMobile',q.mobile);set('customCustomerEmail',q.email);
+  set('customCompanyName',q.company);set('customCustomerAddress',q.address);
+  set('customInvoiceNo',q.quote_no);set('customBillDate',q.date);set('customDueDate',q.expiry_date);
+  set('customOrderNo',q.reference);set('customSalesperson',q.salesperson);set('customSubject',q.subject);
+  set('customBillNotes',q.notes);set('customBillShipping',q.quote_shipping||0);
+  set('customBillReceived','0');
+  const items=Array.isArray(q.quote_items)?q.quote_items:[];
+  const wrap=document.getElementById('customBillItems');if(wrap)wrap.innerHTML='';
+  items.forEach((item,index)=>{
+    if(index>0)addCustomBillItem();else addCustomBillItem();
+    const row=wrap?.querySelectorAll('.custom-bill-item')[index];if(!row)return;
+    const desc=row.querySelector('.custom-item-desc');desc.value=item.desc||item.name||'';
+    applySavedItemToRow(desc);
+    const description=row.querySelector('.custom-item-description');if(description)description.value=item.description||'';
+    row.querySelector('.custom-item-qty').value=item.qty??1;
+    row.querySelector('.custom-item-rate').value=item.rate??0;
+  });
+  if(!items.length)addCustomBillItem();
+  const subtotal=Number(q.quote_subtotal||0),discount=Number(q.quote_discount||0);
+  set('customBillDiscountRs',discount);set('customBillDiscount',subtotal>0?discount/subtotal*100:0);
+  set('customDiscountType','amount');set('customDiscountValue',discount);
+  window.customDiscountMode='amount';
+  const heading=document.getElementById('customInvoiceHeading');if(heading)heading.textContent='Edit Quotation '+(q.quote_no||'');
+  const save=document.getElementById('customSaveButton');if(save)save.textContent='✓ Update Quotation';
+  updateCustomBillTotals();
+}
+function viewSavedQuote(id){
+  const q=(data.quotes||[]).find(x=>String(x.id)===String(id));if(!q)return;
+  const rows=(q.quote_items||[]).map(x=>({
+    rowHtml:itemNameCell(x),desc:x.desc||x.name||'',description:x.description||'',
+    qty:x.qty,unit:x.unit,rate:x.rate,total:x.total
+  }));
+  const quoteTotal=Number(q.quote_total||0);
+  let markup=fozanInvoiceMarkup({
+    branch_id:q.branch_id,items:rows,customer:q.customer,company:q.company,
+    address:q.address,mobile:q.mobile,email:q.email,invoiceNo:q.quote_no,
+    date:q.date,dueDate:q.expiry_date,terms:'Valid Until',
+    orderNo:q.reference,salesperson:q.salesperson,subject:q.subject,
+    notes:q.notes,total:quoteTotal,advance:0,balance:quoteTotal,
+    subtotal:q.quote_subtotal??rows.reduce((sum,x)=>sum+Number(x.total||0),0),
+    discount:q.quote_discount||0,discountPct:q.quote_discount_percent||0,
+    shipping:q.quote_shipping||0,previousBalance:0
+  });
+  const wrapper=document.createElement('div');wrapper.innerHTML=markup;
+  const title=wrapper.querySelector('.fozan-invoice-title');
+  if(title){
+    const heading=title.querySelector('div');if(heading)heading.textContent='Quotation';
+    const small=title.querySelector('small');if(small)small.textContent='Quote Total';
+    const amount=title.querySelector('strong');if(amount)amount.textContent=money(quoteTotal);
+  }
+  const dates=wrapper.querySelector('.fozan-invoice-dates');
+  if(dates){
+    const cells=dates.querySelectorAll('div');
+    if(cells[0])cells[0].innerHTML='<span>Quote Date :</span><b>'+new Date((q.date||'')+'T00:00:00').toLocaleDateString('en-GB')+'</b>';
+    if(cells[1])cells[1].innerHTML='<span>Validity :</span><b>Until Expiry</b>';
+    if(cells[2])cells[2].innerHTML='<span>Expiry Date :</span><b>'+(q.expiry_date?new Date(q.expiry_date+'T00:00:00').toLocaleDateString('en-GB'):'—')+'</b>';
+  }
+  const totals=wrapper.querySelector('.fozan-invoice-totals');
+  if(totals){
+    [...totals.children].forEach(row=>{
+      const label=row.querySelector('span')?.textContent.trim();
+      if(['Amount Received','Total Balance Due','Previous Balance'].includes(label))row.remove();
+      if(label==='Invoice Total')row.querySelector('span').textContent='Quote Total';
+    });
+  }
+  const content=document.getElementById('billContent');
+  content.innerHTML=wrapper.innerHTML;
+  const modal=document.getElementById('billModal');
+  modal.dataset.printCustomer=q.customer||'Customer';
+  modal.dataset.printInvoice=q.quote_no||'';
+  modal.dataset.printType='quotation';
+  const shareBillButton=document.getElementById('shareBillButton');if(shareBillButton)shareBillButton.style.display='none';
+  modal.style.display='flex';
+  const heading=document.querySelector('#billModal .bill-preview-titlebar strong');
+  if(heading)heading.textContent='Quotation Preview';
+  const save=document.querySelector('#billModal .bill-modal-actions button.primary');
+  if(save)save.textContent='↓ Save Quotation';
+  const print=document.querySelector('#billModal .bill-modal-actions button.muted');
+  if(print)print.textContent='⎙ Print Quotation';
+}
+function convertSavedQuoteToInvoice(quoteId){
+  const quote=(data.quotes||[]).find(q=>String(q.id)===String(quoteId));
+  if(!quote){alert('Quotation record not found.');return;}
+  if(quote.converted_invoice_id){
+    alert('This quotation has already been converted to Invoice '+(quote.converted_invoice_no||'')+'.');
+    return;
+  }
+  if(currentUserRole!=='admin'&&currentUserRole!=='branch'){
+    alert('Please login with an authorized account to convert this quotation.');
+    return;
+  }
+  const branchId=String(quote.branch_id||'1');
+  if(currentUserRole==='branch'&&String(FOZAN_USERS[currentUserKey]?.branch||'')!==branchId){
+    alert('You can only convert quotations belonging to your own branch.');
+    return;
+  }
+  if(!confirm('Convert quotation '+(quote.quote_no||'')+' into a new invoice? The quotation will remain saved.'))return;
+
+  const invoiceNo=nextBranchInvoiceNumber(branchId,true);
+  const stamp=nowLocal();
+  const items=(quote.quote_items||[]).map(item=>({
+    desc:item.desc||item.name||'',
+    description:item.description||'',
+    unit:item.unit||'',
+    qty:Number(item.qty||0),
+    rate:Number(item.rate||0),
+    total:Number(item.total??(Number(item.qty||0)*Number(item.rate||0)))
+  }));
+  const subtotal=Number(quote.quote_subtotal??items.reduce((sum,item)=>sum+item.total,0));
+  const discount=Number(quote.quote_discount||0);
+  const total=Number(quote.quote_total??Math.max(0,subtotal-discount+Number(quote.quote_shipping||0)));
+  const itemDescription=items.map(item=>item.desc+' × '+item.qty+' @ '+money(item.rate)).join(' | ');
+  // Match Generate Invoice: create one invoice-linked Daily Sale row even
+  // when the converted invoice has no advance payment. Share the same ID
+  // between data.sales and data.invoices so edits and payment allocations
+  // continue to resolve to this exact invoice without creating duplicates.
+  const record={
+    id:uid(),branch_id:branchId,type:'cash',amount:total,
+    customer:quote.customer||'',mobile:quote.mobile||'',email:quote.email||'',
+    company:quote.company||'',address:quote.address||'',
+    desc:'Invoice '+invoiceNo+': '+itemDescription,
+    date:stamp.date,time:stamp.time,advance_payment:0,advance_method:'cash',
+    payment_method:'cash',balance_payment:total,invoice_no:invoiceNo,
+    order_no:quote.reference||'',invoice_due_date:quote.expiry_date||'',
+    invoice_terms:'Due Date',salesperson:quote.salesperson||'',
+    invoice_subject:quote.subject||'',invoice_items:items,
+    invoice_qty:items.reduce((sum,item)=>sum+Number(item.qty||0),0),
+    invoice_subtotal:subtotal,invoice_discount:discount,
+    invoice_discount_percent:Number(quote.quote_discount_percent||0),
+    invoice_shipping:Number(quote.quote_shipping||0),invoice_total:total,
+    previous_balance:0,invoice_balance_due:total,
+    invoice_notes:quote.notes||'',daily_sale_added:true,
+    status:'saved',activity_history:[],created_at:stamp.date+' '+stamp.time,
+    source_quote_id:String(quote.id),source_quote_no:quote.quote_no||''
+  };
+  if(!Array.isArray(data.sales))data.sales=[];
+  if(!Array.isArray(data.invoices))data.invoices=[];
+  // Keep an explicit immutable link from the Daily Sale action row to this
+  // saved invoice. This makes Payment Received, View, Print, Edit and invoice
+  // allocation resolve the converted quote to the same invoice record without
+  // relying only on customer name / invoice number text matching.
+  data.sales.push({...record,linked_invoice_id:String(record.id)});
+  data.invoices.push({...record});
+  quote.converted_invoice_id=record.id;
+  quote.converted_invoice_no=invoiceNo;
+  quote.converted_at=stamp.date+' '+stamp.time;
+  quote.status='converted';
+  persist();
+  // Refresh the same Daily Sales and dashboard views used after Generate Invoice.
+  if(typeof renderInvoiceRegister==='function')renderInvoiceRegister();
+  if(typeof refreshSavedInvoiceCustomerOptions==='function')refreshSavedInvoiceCustomerOptions();
+  if(typeof refreshSaleSuggestions==='function')refreshSaleSuggestions();
+  if(typeof refreshBillCustomerList==='function')refreshBillCustomerList();
+  if(typeof refreshSavedItemDatalist==='function')refreshSavedItemDatalist();
+  if(typeof refreshManagementMenuCounts==='function')refreshManagementMenuCounts();
+  const summaryDateEl=document.getElementById('summaryDate');
+  if(summaryDateEl)summaryDateEl.value=stamp.date;
+  const summaryMonthEl=document.getElementById('summaryMonth');
+  if(summaryMonthEl)summaryMonthEl.value=monthKey(stamp.date);
+  summaryMode='date';
+  if(typeof renderDashboard==='function')renderDashboard();
+  if(typeof renderSales==='function')renderSales();
+  if(typeof renderDateHistory==='function')renderDateHistory();
+  if(typeof renderQuoteRegister==='function')renderQuoteRegister();
+  const modal=document.getElementById('billModal');
+  if(modal)modal.style.display='none';
+  alert('Quotation converted successfully.\nNew Invoice Number: '+invoiceNo+'\nAmount Received: Rs. 0\nBalance Due: '+money(total));
+}
+function generateCustomQuote(){
+  if(activeBranch==='all'||previewMode){alert('Quote save karne ke liye specific branch select karein.');return;}
+  const name=(document.getElementById('customCustomerName').value||'').trim();if(!name){alert('Customer Name likhein.');return;}
+  const items=[];for(const el of document.querySelectorAll('#customBillItems .custom-bill-item')){const desc=(el.querySelector('.custom-item-desc').value||'').trim(),qty=Number(el.querySelector('.custom-item-qty').value||0),rate=Number(el.querySelector('.custom-item-rate').value||0);if(!desc&&!rate)continue;if(!desc||qty<=0||rate<0||!Number.isFinite(rate)){alert('Item description, quantity aur rate check karein.');return;}const saved=findSavedItemByName(desc);const customDescription=(el.querySelector('.custom-item-description')?.value||'').trim();items.push({desc,description:customDescription||saved?.description||'',unit:saved?.unit||'',qty,rate,total:qty*rate});}
+  if(!items.length){alert('Kam az kam aik item add karein.');return;}
+  const subtotal=items.reduce((a,x)=>a+x.total,0),discount=Math.min(subtotal,Math.max(0,Number(document.getElementById('customBillDiscountRs').value||0))),pct=subtotal>0?discount/subtotal*100:0,shipping=Math.max(0,Number(document.getElementById('customBillShipping').value||0)),total=Math.max(0,subtotal-discount+shipping);
+  const timestamp=nowLocal(),date=document.getElementById('customBillDate').value||timestamp.date;
+  const editingId=String(window.editingSavedQuoteId||'');const existing=editingId?(data.quotes||[]).find(q=>String(q.id)===editingId):null;if(existing?.converted_invoice_id){alert('Converted quotation cannot be edited.');return;}const record={...(existing||{}),id:existing?.id||uid(),branch_id:existing?.branch_id||activeBranch,quote_no:existing?.quote_no||document.getElementById('customInvoiceNo').value||nextQuoteNumber(activeBranch),date,expiry_date:document.getElementById('customDueDate').value||'',reference:'',customer:name,mobile:(document.getElementById('customCustomerMobile').value||'').trim(),company:(document.getElementById('customCompanyName').value||'').trim(),address:(document.getElementById('customCustomerAddress').value||'').trim(),salesperson:(document.getElementById('customSalesperson').value||'').trim(),subject:'',quote_items:items,quote_subtotal:subtotal,quote_discount:discount,quote_discount_percent:pct,quote_shipping:shipping,quote_total:total,notes:(document.getElementById('customBillNotes').value||'').trim(),status:'saved',created_at:timestamp.date+' '+timestamp.time};
+  if(!Array.isArray(data.quotes))data.quotes=[];if(existing){Object.assign(existing,record);}else{data.quotes.push(record);}window.editingSavedQuoteId='';
+  if(!Array.isArray(data.customers))data.customers=[];if(!data.customers.some(c=>String(c.name||c.display_name||'').trim().toLocaleLowerCase()===name.toLocaleLowerCase()&&String(c.branch_id||'1')===String(activeBranch)))data.customers.push({id:uid(),name,mobile:record.mobile,company:record.company,address:record.address,branch_id:activeBranch});
+  persist();
+  renderQuoteRegister();
+  viewSavedQuote(record.id);
+  // Save the quotation record first, then immediately ask where its PDF should
+  // be saved. The PDF picker is invoked directly from the Save Quote click flow.
+  fozanSaveBillPDF();
+}
+function nextBranchInvoiceNumber(branch,reserve=false){
+  const branchId=String(branch||'1');
+  const key='fozan_invoice_counter_branch_'+branchId;
+  const code=branchId==='2'?'BE':'PWD';
+  const prefix='FP-'+code+'-';
+  let highest=Math.max(0,Number(localStorage.getItem(key)||0));
+  const escapedPrefix=prefix.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const readNumber=value=>{
+    const match=String(value||'').trim().match(new RegExp('^'+escapedPrefix+'(\\d+)$','i'));
+    return match?Number(match[1])||0:0;
+  };
+  // Continue after the highest number found in either saved invoices or
+  // linked Daily Sales. Missing numbers are intentionally never reused.
+  (Array.isArray(data.invoices)?data.invoices:[]).forEach(row=>{
+    if(String(row.branch_id||'1')===branchId)highest=Math.max(highest,readNumber(row.invoice_no));
+  });
+  (Array.isArray(data.sales)?data.sales:[]).forEach(row=>{
+    if(String(row.branch_id||'1')!==branchId)return;
+    highest=Math.max(highest,readNumber(row.invoice_no||row.invoice_number));
+    const description=String(row.desc||row.description||'');
+    const match=description.match(new RegExp('Invoice\\s+'+escapedPrefix+'(\\d+)','i'));
+    if(match)highest=Math.max(highest,Number(match[1])||0);
+  });
+  const next=highest+1;
+  // Merely opening/resetting the invoice builder previews the next number.
+  // Reserve/increment it only at a real save/commit action.
+  if(reserve)localStorage.setItem(key,String(next));
+  return prefix+String(next).padStart(6,'0');
+}
+function reserveBranchInvoiceNumber(branch,invoiceNo){
+  const branchId=String(branch||'1');
+  const key='fozan_invoice_counter_branch_'+branchId;
+  const prefix=branchId==='2'?'FP-BE-':'FP-PWD-';
+  const match=String(invoiceNo||'').trim().match(new RegExp('^'+prefix+'(\d+)$','i'));
+  if(match){const n=Number(match[1])||0;const current=Number(localStorage.getItem(key)||0);if(n>current)localStorage.setItem(key,String(n));}
+}
+function getInvoiceCustomerRecords(){
+  // The customer register is the source of truth. Historical invoices/quotes
+  // are retained as a fallback, but Daily Sale rows are deliberately excluded:
+  // legacy sale rows can contain phone numbers, product names or balance notes
+  // in the customer field and must not pollute the customer selector.
+  const sources=[
+    ...(Array.isArray(data.customers)?data.customers:[]),
+    ...(Array.isArray(data.invoices)?data.invoices:[]),
+    ...(Array.isArray(data.quotes)?data.quotes:[])
+  ];
+  const records=[],seen=new Set();
+  sources.forEach(c=>{
+    if(!c)return;
+    const name=String(c.name||c.display_name||c.customer||'').trim();
+    if(!name)return;
+    const branch=String(c.branch_id||'1');
+    // Customer records are shared across Head Office and Bahria Branch.
+    const key=branch+'|'+name.toLocaleLowerCase();
+    let existing=records.find(x=>String(x.branch_id)===branch&&x.name.toLocaleLowerCase()===name.toLocaleLowerCase());
+    const normalized={...c,name,branch_id:branch,
+      mobile:c.mobile||c.work_phone||c.billing?.phone||c.shipping?.phone||'',
+      email:c.email||'',company:c.company||c.company_name||'',
+      address:c.billing?.address||c.address||c.website||c.shipping?.address||'',
+      payment_terms:c.payment_terms||c.terms||''};
+    if(existing){
+      // Fill missing fields from older invoice records without overwriting
+      // the richer customer-register details.
+      ['mobile','email','company','address','payment_terms'].forEach(k=>{if(!existing[k]&&normalized[k])existing[k]=normalized[k];});
+    }else if(!seen.has(key)){seen.add(key);records.push(normalized);}
+  });
+  return records;
+}
+function refreshSavedInvoiceCustomerOptions(){
+  // Rebuild options from the live customer register without opening the menu.
+  // A refresh (including cloud sync) must never force the dropdown onto the screen.
+  const list=document.getElementById('savedInvoiceCustomerList');
+  renderInvoiceCustomerSuggestions(!!(list && !list.hidden));
+}
+window.refreshSavedInvoiceCustomerOptions=refreshSavedInvoiceCustomerOptions;
+function renderInvoiceCustomerSuggestions(openList=true){
+  const input=document.getElementById('customCustomerName');
+  const list=document.getElementById('savedInvoiceCustomerList');
+  if(!input||!list)return;
+  const query=String(input.value||'').trim().toLocaleLowerCase();
+  const records=getInvoiceCustomerRecords().sort((a,b)=>a.name.localeCompare(b.name));
+  const matches=records.filter(c=>!query||c.name.toLocaleLowerCase().includes(query));
+  list.replaceChildren();
+  input.dataset.suggestionIndex='-1';
+  if(!matches.length){
+    if(query){const empty=document.createElement('div');empty.className='invoice-customer-empty';empty.textContent='No matching saved customer';list.appendChild(empty);}
+  }else{
+    matches.forEach(customer=>{
+      const option=document.createElement('button');
+      option.type='button';option.className='invoice-customer-suggestion';option.setAttribute('role','option');
+      option.textContent=customer.name;
+      option.addEventListener('mousedown',event=>event.preventDefault());
+      option.addEventListener('click',()=>{input.value=customer.name;autofillInvoiceCustomerDetails();hideInvoiceCustomerSuggestions();input.dataset.suggestionIndex='-1';});
+      list.appendChild(option);
+    });
+  }
+  const addNew=document.createElement('button');
+  addNew.type='button';
+  addNew.className='invoice-customer-suggestion invoice-customer-add-new';
+  addNew.setAttribute('role','option');
+  addNew.textContent='＋ Add New Customer';
+  addNew.addEventListener('mousedown',event=>event.preventDefault());
+  addNew.addEventListener('click',()=>openNewCustomerFromInvoice(input));
+  list.appendChild(addNew);
+
+  const show=!!openList;
+  list.hidden=!show;
+  input.setAttribute('aria-expanded',String(show));
+}
+function hideInvoiceCustomerSuggestions(){
+  const input=document.getElementById('customCustomerName');
+  const list=document.getElementById('savedInvoiceCustomerList');
   if(list)list.hidden=true;
   if(input)input.setAttribute('aria-expanded','false');
 }
@@ -602,399 +998,3 @@ async function generateCustomBill(){
       const dueAfterSave=Math.max(0,Number((Number(savedInvoice.invoice_total??savedInvoice.amount??0)-receivedAfterSave).toFixed(2)));
       savedInvoice.balance_payment=dueAfterSave;
       savedInvoice.invoice_balance_due=Math.max(0,Number((dueAfterSave+Number(savedInvoice.previous_balance||0)).toFixed(2)));
-    }
-  }
-  persist();
-  // Offline test mode: retain invoice locally; do not write to shared cloud register.
-  if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED){
-    try{
-      // When editing, use the already-updated saved record and its ORIGINAL ID.
-      // Using invoiceRecord.id here would create a second cloud row for the same
-      // invoice number because invoiceRecord is initially assigned a fresh ID.
-      const cloudInvoiceRecord=editingInvoiceId
-        ? (data.invoices||[]).find(v=>String(v.id)===editingInvoiceId)
-        : invoiceRecord;
-      if(!cloudInvoiceRecord)throw new Error('Updated invoice record was not found for cloud sync.');
-      const {error}=await supabaseClient.from('fozan_shared_records').upsert({
-        id:'invoices:'+String(cloudInvoiceRecord.id),
-        record_type:'invoices',
-        branch_id:String(cloudInvoiceRecord.branch_id||'1'),
-        payload:cloudInvoiceRecord,
-        updated_at:new Date().toISOString()
-      },{onConflict:'id'});
-      if(error)throw error;
-      // Remove stale cloud copies that share this invoice number and branch.
-      for(const duplicateId of duplicateInvoiceIds){
-        const {error:deleteError}=await supabaseClient.from('fozan_shared_records').delete().eq('id','invoices:'+duplicateId);
-        if(deleteError)console.warn('Could not remove duplicate cloud invoice '+duplicateId,deleteError);
-      }
-      cloudStatus('Invoice saved • shared on all PCs',true);
-    }catch(error){
-      console.error('Invoice cloud save error:',error);
-      cloudStatus('Invoice saved on this PC, but cloud sync failed: '+(error.message||'Unknown error'));
-      alert('Invoice is saved on this PC, but could not sync to other PCs. Cloud error: '+(error.message||'Unknown error'));
-    }
-  }
-  renderInvoiceRegister();refreshSavedInvoiceCustomerOptions();
-  refreshSaleSuggestions();refreshBillCustomerList();refreshSavedItemDatalist();
-  refreshManagementMenuCounts();
-  const summaryDateEl=document.getElementById('summaryDate');
-  if(summaryDateEl)summaryDateEl.value=date;
-  const summaryMonthEl=document.getElementById('summaryMonth');
-  if(summaryMonthEl)summaryMonthEl.value=monthKey(date);
-  summaryMode='date';
-  renderDashboard();renderSales();
-  const rows=items.map(x=>({rowHtml:itemNameCell(x),qty:x.qty,unit:x.unit,rate:x.rate,total:x.total,description:x.description||''}));
-  const generated=new Date().toLocaleDateString('en-GB');
-  document.getElementById('billContent').innerHTML=fozanInvoiceMarkup({
-    branch_id:activeBranch,items:rows,customer:name,company,address,mobile,email,
-    invoiceNo,date,dueDate,terms,orderNo,salesperson,subject,notes,
-    subtotal,discount,discountPct,shipping,total,advance:received,balance:totalBalanceDue,previousBalance
-  });
-  closeInvoiceWorkspace();
-  if(wasUpdatingInvoice){
-    // Updating an existing invoice returns to the main screen; do not reopen
-    // the print preview or leave edited values in the next new-invoice session.
-    const billModal=document.getElementById('billModal');if(billModal)billModal.style.display='none';
-    resetInvoiceBuilderForNew();
-  }else{
-    document.getElementById('billModal').style.display='flex';
-    document.getElementById('billModal').dataset.printCustomer=name||'Customer';
-    document.getElementById('billModal').dataset.printInvoice=invoiceNo||'';
-    document.getElementById('billModal').dataset.printType='invoice';
-    const previewHeading=document.querySelector('#billModal .bill-preview-titlebar strong');if(previewHeading)previewHeading.textContent='Invoice Preview';
-    const saveButton=document.querySelector('#billModal .bill-modal-actions button.primary');if(saveButton)saveButton.textContent='↓ Save Invoice';
-    const printButton=document.querySelector('#billModal .bill-modal-actions button.muted');if(printButton)printButton.textContent='⎙ Print Invoice';
-  }
-  window.editingSavedInvoiceId='';window.editingInvoiceLinkedSaleId='';
-  const genBtn=document.querySelector('.custom-generate-btn');if(genBtn)genBtn.disabled=!wasUpdatingInvoice;
-  window.fozanInvoiceSaveInProgress=false;
-  if(invoiceSaveButton)invoiceSaveButton.disabled=false;
-}
-
-function renderInvoiceRegister(){
-  const list=document.getElementById('invoiceRegisterList');if(!list)return;
-  if(!Array.isArray(data.invoices))data.invoices=[];if(!Array.isArray(data.quotes))data.quotes=[];
-  if(!Array.isArray(data.customers))data.customers=[];
-  if(!Array.isArray(data.items))data.items=[];
-  const branchFilter=document.getElementById('invoiceBranchFilter');
-  let branch='all';
-  if(currentUserRole==='branch'){
-    branch=String(FOZAN_USERS[currentUserKey]?.branch||activeBranch||'1');
-    if(branchFilter){branchFilter.value=branch;branchFilter.disabled=true;}
-  }else if(currentUserRole==='admin'){
-    if(branchFilter){branchFilter.disabled=false;if(!['all','1','2'].includes(branchFilter.value))branchFilter.value='all';branch=branchFilter.value||'all';}
-  }else if(branchFilter){branchFilter.value='all';branchFilter.disabled=true;}
-  const visibleInvoices=data.invoices.filter(x=>branch==='all'||String(x.branch_id||'1')===branch);
-  const count=document.getElementById('invoiceNavCount');if(count)count.textContent=String(visibleInvoices.length);
-  const q=(document.getElementById('invoiceSearch')?.value||'').trim().toLowerCase();
-  const rows=visibleInvoices.filter(x=>{
-    const itemText=(Array.isArray(x.invoice_items)?x.invoice_items:[]).map(v=>[v.desc,v.description,v.unit].join(' ')).join(' ');
-    return (!q||[x.invoice_no,x.customer,x.mobile,x.company,itemText,x.desc].some(v=>String(v||'').toLowerCase().includes(q)));
-  }).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.time||'').localeCompare(String(a.time||'')));
-  if(!rows.length){list.innerHTML='<div class="empty">No matching saved invoices.</div>';return;}
-  list.innerHTML='<div style="overflow-x:auto"><table class="invoice-register-table"><thead><tr><th>Invoice Number</th><th>Date</th><th>Customer</th><th>Mobile</th><th>Branch</th><th>Total</th><th>Advance</th><th>Balance</th><th></th></tr></thead><tbody>'+
-    rows.map(x=>{
-      return '<tr><td><b>'+esc(x.invoice_no||'—')+'</b></td><td>'+esc(x.date||'')+'</td><td>'+esc(x.customer||'')+'</td><td>'+esc(x.mobile||'—')+'</td><td>'+esc(branchName(x.branch_id))+'</td><td>'+money(x.invoice_total??x.amount)+'</td><td>'+money(x.advance_payment||0)+'</td><td>'+money(x.invoice_balance_due??x.balance_payment??0)+'</td><td><button class="invoice-view-btn" data-invoice-id="'+esc(x.id)+'" onclick="viewSavedInvoice(this.dataset.invoiceId)">View / Print</button> '+((currentUserRole==='admin'||(currentUserRole==='branch'&&String(x.branch_id||'1')===String(FOZAN_USERS[currentUserKey]?.branch)))?'<button class="invoice-view-btn" data-invoice-id="'+esc(x.id)+'" onclick="editSavedInvoice(this.dataset.invoiceId)">Edit</button> ':'')+(currentUserRole==='admin'?'<button class="admin-row-delete" data-invoice-id="'+esc(x.id)+'" onclick="deleteSavedInvoice(this.dataset.invoiceId)">Delete</button>':'')+'</td></tr>';
-    }).join('')+
-    '</tbody></table></div>';
-}
-function receivePaymentForInvoice(id){
-  if(previewMode)return alert('Preview mode is read-only.');
-  const invoice=(data.invoices||[]).find(v=>String(v.id)===String(id));if(!invoice)return;
-  if(!canMutateRecord(invoice,'invoice'))return;
-  const due=savedInvoiceOutstanding(invoice);
-  if(due<=0.0001)return alert('This invoice is already fully paid.');
-  const raw=prompt('Invoice '+(invoice.invoice_no||'')+'\nOutstanding: '+money(due)+'\n\nEnter payment received amount (Rs.):',due.toFixed(2));
-  if(raw===null)return;
-  const amount=Number(String(raw).replace(/,/g,'').trim());
-  if(!Number.isFinite(amount)||amount<=0)return alert('Please enter a valid amount greater than zero.');
-  if(amount>due+0.0001)return alert('Payment cannot be greater than this invoice balance ('+money(due)+').');
-  const method=confirm('Payment mode?\nOK = Cash\nCancel = Online / Bank')?'cash':'online';
-  const stamp=nowLocal();
-  const receiptId=uid();
-  const sourceSale=(data.sales||[]).find(v=>saleIsLinkedToSavedInvoice(v,invoice));
-  if(sourceSale&&['cash','online'].includes(sourceSale.type)){
-    sourceSale.balance_payment=Math.max(0,Number(sourceSale.amount||invoice.invoice_total||0)-Number(sourceSale.advance_payment||0));
-  }
-  const receipt={
-    id:receiptId,branch_id:String(invoice.branch_id||activeBranch||'1'),
-    type:(currentUserRole==='admin'?'balance_payment_admin_':'balance_payment_')+method,
-    amount:Number(amount.toFixed(2)),customer:invoice.customer||'',mobile:invoice.mobile||'',
-    desc:'Invoice '+(invoice.invoice_no||'')+' — Payment Received | Receipt '+receiptId,
-    quantity:1,date:stamp.date,time:stamp.time,balance_payment:0,advance_payment:0,
-    balance_method:method,payment_method:method,receipt_kind:'invoice_payment_receipt',
-    invoice_id:String(invoice.id),invoice_no:String(invoice.invoice_no||''),
-    invoice_numbers:[String(invoice.invoice_no||'')],
-    invoice_allocations:[{invoice_id:String(invoice.id),invoice_no:String(invoice.invoice_no||''),source_sale_id:String(sourceSale?.id||''),amount:Number(amount.toFixed(2))}],
-    received_by_role:currentUserRole==='admin'?'admin':'branch',received_by_user:currentUserKey||''
-  };
-  if(!Array.isArray(data.sales))data.sales=[];
-  data.sales.push(receipt);
-  if(sourceSale&&['cash','online'].includes(sourceSale.type)){
-    syncLinkedInvoicePaymentHistory(invoice,sourceSale);
-    ensureSavedInvoiceReceiptHistory(invoice,sourceSale);
-  }else if(sourceSale?.type==='credit'){
-    syncCreditInvoicePaymentHistory(invoice,sourceSale);
-    ensureSavedInvoiceReceiptHistory(invoice,sourceSale);
-  }else{
-    addInvoiceActivity(invoice,{kind:'payment',date:stamp.date,time:stamp.time,amount:Number(amount.toFixed(2)),method,sale_id:receiptId,description:'Payment received against invoice '+(invoice.invoice_no||'')});
-  }
-  const newDue=savedInvoiceOutstanding(invoice);
-  invoice.balance_payment=newDue;
-  invoice.invoice_balance_due=Math.max(0,Number((newDue+Number(invoice.previous_balance||0)).toFixed(2)));
-  persist();
-  renderCompleteCustomerHistory(invoice.customer);
-  renderInvoiceRegister();renderDashboard();renderSales();refreshManagementMenuCounts();
-  alert('Payment received successfully. Remaining invoice balance: '+money(newDue));
-}
-
-/* V2.8.7 — recover item rows from older invoice descriptions and display them consistently */
-function parseLegacyInvoiceItemDescription(value){
-  const text=String(value||'').replace(/^Invoice\s+[^:]+:\s*/i,'').trim();
-  if(!text || !text.includes('|'))return [];
-  const chunks=text.split(/\s*\|\s*/).filter(Boolean);
-  const parsed=chunks.map(part=>{
-    const match=part.match(/^(.*?)\s*[×x]\s*([\d,]+(?:\.\d+)?)\s*@\s*(?:Rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)\s*$/i);
-    if(!match)return null;
-    const qty=Number(match[2].replace(/,/g,''));
-    const rate=Number(match[3].replace(/,/g,''));
-    if(!match[1].trim() || !(qty>0) || !Number.isFinite(rate))return null;
-    return {desc:match[1].trim(),description:'',unit:'',qty,rate,total:qty*rate};
-  });
-  return parsed.length>1 && parsed.every(Boolean) ? parsed : [];
-}
-function invoiceItemsForDisplay(record){
-  if(!record)return [];
-  const saved=Array.isArray(record.invoice_items)?record.invoice_items.filter(Boolean):[];
-  if(saved.length===1){
-    const parsed=parseLegacyInvoiceItemDescription(saved[0].desc||saved[0].description);
-    if(parsed.length>1)return parsed;
-  }
-  if(saved.length)return saved;
-  return parseLegacyInvoiceItemDescription(record.desc||record.description);
-}
-function invoiceItemsDisplayHtml(record){
-  const items=invoiceItemsForDisplay(record);
-  if(!items.length)return esc(record?.invoice_subject||record?.subject||record?.desc||'Invoice');
-  const invoiceNo=String(record.invoice_no||'').trim();
-  const lines=items.map(item=>{
-    const desc=String(item.desc||item.description||'Item').trim();
-    const qty=Number(item.qty||1);
-    const rate=Number(item.rate??(Number(item.total||0)/Math.max(qty,0.000001)));
-    return '<div class="item-description">'+esc(desc)+' × '+esc(qty)+' @ '+esc(money(rate))+'</div>';
-  }).join('');
-  return (invoiceNo?'<div style="font-size:10px;color:#ffbd76;font-weight:800;margin-bottom:3px">'+esc(invoiceNo)+'</div>':'')+lines;
-}
-function dailySaleDescriptionHtml(record){
-  const items=invoiceItemsForDisplay(record);
-  const desc=String(record?.desc||record?.description||'').trim();
-  const isInvoice=!!(record?.invoice_no||/^Invoice\s+/i.test(desc)||items.length);
-  if(isInvoice){
-    const invoiceNo=String(record?.invoice_no||((desc.match(/^Invoice\s+([^:]+):/i)||[])[1]||'')).trim();
-    // Daily Sale shows the invoice reference and item names only.
-    // Quantity, rate and the "(Double)" variant marker remain on the invoice itself.
-    const cleanItemName=value=>String(value||'Item').trim()
-      .replace(/\s*\(Double\)\s*/ig,' ')
-      .replace(/\s+/g,' ').trim();
-    const itemLines=items.map(item=>{
-      const name=cleanItemName(item.desc||item.description||'Item');
-      return '<div class="item-description">'+esc(name)+'</div>';
-    }).join('');
-    if(itemLines){
-      return (invoiceNo?'<div style="font-size:10px;color:#ffbd76;font-weight:800;margin-bottom:3px">'+esc(invoiceNo)+'</div>':'')+itemLines;
-    }
-    const cleanDesc=desc.replace(/^Invoice\s+[^:]+:\s*/i,'')
-      .replace(/\s*\(Double\)\s*/ig,' ')
-      .replace(/\s*[×x]\s*[\d,]+(?:\.\d+)?\s*@\s*(?:Rs\.?\s*)?[\d,]+(?:\.\d{1,2})?/ig,'')
-      .replace(/\s*\|\s*/g,' • ').replace(/\s+/g,' ').trim();
-    return (invoiceNo?'<div style="font-size:10px;color:#ffbd76;font-weight:800;margin-bottom:3px">'+esc(invoiceNo)+'</div>':'')+
-      '<div class="item-description">'+esc(cleanDesc||'Invoice item')+'</div>';
-  }
-  return esc(desc||'-');
-}
-
-function editSavedInvoice(id){
-  if(currentUserRole!=='admin'&&currentUserRole!=='branch'){alert('Please login first.');return;}
-  if(previewMode){alert('Preview mode صرف دیکھنے کے لیے ہے۔');return;}
-  const x=(data.invoices||[]).find(v=>String(v.id)===String(id));if(!x)return;
-  if(!canMutateRecord(x,'invoice'))return;
-  openInvoiceWorkspace('invoice');
-  // Keep the selected invoice and its linked Daily Sale identity after opening
-  // the workspace; opening it resets the editor state for new invoices.
-  window.editingSavedInvoiceId=x.id;
-  const linkedSaleForEdit=(x._legacy_daily_sale_id
-      ? (data.sales||[]).find(v=>String(v.id)===String(x._legacy_daily_sale_id))
-      : null) ||
-    (data.sales||[]).find(v=>saleIsLinkedToSavedInvoice(v,x)) ||
-    (data.sales||[]).find(v=>String(v.invoice_no||'')===String(x.invoice_no||'')&&String(v.branch_id||'1')===String(x.branch_id||'1'));
-  window.editingInvoiceLinkedSaleId=linkedSaleForEdit?.id||'';
-  const set=(field,value)=>{const el=document.getElementById(field);if(el)el.value=value??'';};
-  const linkedSale=(x._legacy_daily_sale_id
-      ? (data.sales||[]).find(v=>String(v.id)===String(x._legacy_daily_sale_id))
-      : null) ||
-    (data.sales||[]).find(v=>saleIsLinkedToSavedInvoice(v,x)) ||
-    (data.sales||[]).find(v=>String(v.invoice_no||'')===String(x.invoice_no||'')&&String(v.branch_id||'1')===String(x.branch_id||'1'));
-  const invoiceTotal=Number(x.invoice_total??x.amount??linkedSale?.amount??0);
-  let advance=Number(x.advance_payment??linkedSale?.advance_payment??0);
-  // Pull later receipts from the linked Daily Sale payment ledger before
-  // opening the editor, then re-read the advance. Reading it before sync kept
-  // a deleted receipt's old cached value visible in the Amount Received field.
-  if(linkedSale && typeof syncLinkedInvoicePaymentHistory==='function'){
-    syncLinkedInvoicePaymentHistory(x,linkedSale);
-    // Critical: syncLinkedInvoicePaymentHistory is append-only. Reconcile it
-    // after syncing so rows belonging to receipts already deleted from
-    // data.sales are removed before reading Amount Received for this editor.
-    if(typeof ensureSavedInvoiceReceiptHistory==='function'){
-      ensureSavedInvoiceReceiptHistory(x,linkedSale);
-    }
-  }
-  advance=Math.max(0,Number(x.advance_payment??linkedSale?.advance_payment??0));
-  const receivedTotal=(Array.isArray(x.activity_history)?x.activity_history:[])
-    .filter(a=>a.kind==='payment')
-    .reduce((sum,a)=>sum+Math.max(0,Number(a.amount||0)),0);
-  const editorReceivedTotal=Math.max(advance,receivedTotal);
-  let savedItems=Array.isArray(x.invoice_items)&&x.invoice_items.length?x.invoice_items:[];
-  const legacyDescription=String(x.desc||linkedSale?.desc||'').replace(/^Invoice\s+[^:]+:\s*/i,'').trim();
-  if(savedItems.length===1){
-    const expanded=parseLegacyInvoiceItemDescription(savedItems[0].desc||savedItems[0].description);
-    if(expanded.length>1)savedItems=expanded;
-  }
-  if(!savedItems.length){
-    const expanded=parseLegacyInvoiceItemDescription(legacyDescription);
-    if(expanded.length>1)savedItems=expanded;
-  }
-  const restoredItems=savedItems.length?savedItems:[{
-    desc:legacyDescription||'Previously saved invoice amount (item details not available in old record)',
-    description:'',unit:'',
-    qty:Number(x.invoice_qty||1),
-    rate:invoiceTotal/Math.max(Number(x.invoice_qty||1),0.000001),
-    total:invoiceTotal
-  }];
-  set('customCustomerName',x.customer);set('customCustomerMobile',x.mobile);set('customCustomerEmail',x.email);set('customCompanyName',x.company);set('customCustomerAddress',x.address);
-  set('customInvoiceNo',x.invoice_no);set('customBillDate',x.date);set('customOrderNo',x.order_no);set('customTerms',x.invoice_terms||'Due on Receipt');set('customDueDate',x.invoice_due_date||x.date);set('customSalesperson',x.salesperson);set('customSubject',x.invoice_subject);
-  const restoredSubtotal=restoredItems.reduce((sum,item)=>sum+Number(item.qty||1)*Number(item.rate??0),0);
-  const savedDiscount=Number(x.invoice_discount||0);
-  const legacyReconciliation=(savedItems.length>1 && restoredSubtotal>invoiceTotal+0.009)
-    ? Math.max(savedDiscount,restoredSubtotal-invoiceTotal) : savedDiscount;
-  set('customBillDiscount',restoredSubtotal>0?legacyReconciliation/restoredSubtotal*100:0);set('customBillDiscountRs',legacyReconciliation);window.customDiscountMode='amount';
-  set('customDiscountType','amount');set('customDiscountValue',Number(legacyReconciliation).toFixed(2));
-  set('customInvoicePaymentMode',x.advance_method||linkedSale?.advance_method||(linkedSale?.type==='online'?'online':'cash'));
-  set('customBillShipping',x.invoice_shipping??0);set('customBillReceived',editorReceivedTotal);set('customBillNotes',x.invoice_notes||'');
-  const receivedField=document.getElementById('customBillReceived');
-  if(receivedField){receivedField.readOnly=false;receivedField.title='Enter the cumulative total received to date. Increasing this value records a new payment receipt; reducing it below existing receipts is blocked. You may also use the Payment Received button.';}
-  // Existing invoice keeps its original Previous Balance snapshot.
-  setInvoicePreviousBalance(savedInvoicePreviousBalanceForEdit(x));
-  const dailyOption=document.getElementById('customAddToDailySale');if(dailyOption){dailyOption.checked=true;dailyOption.disabled=true;}
-  const wrap=document.getElementById('customBillItems');wrap.innerHTML='';
-  // Create the first row before restoring data; otherwise the first saved item
-  // has no row to populate and the editor displays a blank item.
-  if(restoredItems.length)addCustomBillItem();
-  restoredItems.forEach((item,i)=>{
-    if(i>0)addCustomBillItem();
-    const row=wrap.querySelectorAll('.custom-bill-item')[i];
-    if(row){
-      const descInput=row.querySelector('.custom-item-desc');
-      descInput.value=item.desc||item.description||'';
-      // Apply catalog metadata first, then restore the invoice's own saved
-      // quantity and rate so later catalog price changes do not alter old invoices.
-      applySavedItemToRow(descInput);
-      const descriptionField=row.querySelector('.custom-item-description');if(descriptionField)descriptionField.value=item.description||'';
-      row.querySelector('.custom-item-qty').value=item.qty||1;
-      row.querySelector('.custom-item-rate').value=item.rate??(Number(item.total||0)/Math.max(Number(item.qty||1),0.000001));
-    }
-  });
-  if(!wrap.children.length)addCustomBillItem();
-  const heading=document.getElementById('customInvoiceHeading');if(heading)heading.textContent='Edit Invoice '+(x.invoice_no||'');
-  const save=document.getElementById('customSaveButton');if(save)save.textContent='✓ Update Invoice';
-  updateCustomBillTotals();
-}
-async function deleteSavedInvoice(id){
-  if(currentUserRole!=='admin'){alert('Only Admin can delete an invoice.');return;}
-  if(previewMode){alert('Preview mode is read-only.');return;}
-  const x=(data.invoices||[]).find(v=>String(v.id)===String(id));if(!x)return;
-  if(!(await window.fozanConfirm('CONFIRM DELETE INVOICE\n\nInvoice: '+(x.invoice_no||'')+'\nCustomer: '+(x.customer||'')+'\nBranch: '+branchName(x.branch_id)+'\nTotal: Rs. '+Number(x.invoice_total??x.amount??0).toLocaleString('en-PK')+'\nOutstanding: Rs. '+Number(x.invoice_balance_due??x.balance_payment??0).toLocaleString('en-PK')+'\n\nThe invoice and linked Bill Generate sale entries will be deleted from this system and cloud. Continue?')))return;
-  const linkedSales=(data.sales||[]).filter(v=>
-    String(v.branch_id||'1')===String(x.branch_id||'1')&&
-    !isBalancePayment(v)&&!v.receipt_kind&&
-    String(v.customer||'').trim().toLocaleLowerCase()===String(x.customer||'').trim().toLocaleLowerCase()&&(
-      (String(x.invoice_no||'').trim()&&String(v.invoice_no||'')===String(x.invoice_no||''))||
-      String(v.invoice_id||'')===String(x.id||'')||
-      saleIsLinkedToSavedInvoice(v,x)||
-      (String(x.invoice_no||'').trim()&&String(v.desc||'').toLocaleLowerCase().includes(('invoice '+String(x.invoice_no||'')).toLocaleLowerCase()))
-    )
-  );
-  if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED){
-    if(!(await cloudDeleteSharedRecord('invoices',id)))return;
-    const saleDeletes=await Promise.all(linkedSales.map(v=>cloudDeleteRow('fozan_sales',v.id)));
-    if(saleDeletes.some(ok=>!ok)){
-      // Restore the invoice cloud row if a linked sale could not be removed.
-      await supabaseClient.from('fozan_shared_records').upsert([{
-        id:'invoices:'+String(x.id),record_type:'invoices',
-        branch_id:String(x.branch_id||'1'),payload:x,updated_at:new Date().toISOString()
-      }],{onConflict:'id'});
-      return;
-    }
-  }
-  data.invoices=data.invoices.filter(v=>String(v.id)!==String(id));
-  data.sales=(data.sales||[]).filter(v=>!linkedSales.some(sale=>String(sale.id)===String(v.id)));
-  persist();renderInvoiceRegister();renderSales();renderDashboard();refreshManagementMenuCounts();
-  if(typeof renderOverallOutstanding==='function')renderOverallOutstanding();
-  if(typeof renderCustomers==='function')renderCustomers();
-}
-function editCustomerHistoryInvoice(saleId){
-  if(currentUserRole!=='admin'&&currentUserRole!=='branch'){alert('Please login first.');return;}
-  if(previewMode){alert('Preview mode is read-only.');return;}
-  const sale=(data.sales||[]).find(v=>String(v.id)===String(saleId));
-  if(!sale){alert('Related Daily Sale record was not found.');return;}
-  const saleBranch=String(sale.branch_id||'1');
-  if(currentUserRole==='branch'&&saleBranch!==String(FOZAN_USERS[currentUserKey]?.branch||'')){
-    alert('You are not allowed to edit an invoice from another branch.');return;
-  }
-  const invoiceNo=String(sale.invoice_no||((String(sale.desc||'').match(/Invoice\s+([A-Z0-9-]+)/i)||[])[1]||'')).trim();
-  const linked=(data.invoices||[]).find(v=>
-    invoiceNo && String(v.invoice_no||'').trim()===invoiceNo &&
-    String(v.branch_id||'1')===saleBranch
-  );
-  if(linked){editSavedInvoice(linked.id);return;}
-  // Legacy Daily Sale-only invoice: keep a temporary editable record in memory.
-  // It enters the saved invoice register only when Update Invoice is pressed.
-  const total=Number(sale.amount||0);
-  const legacy={
-    id:'legacy-edit-'+String(sale.id),branch_id:saleBranch,customer:sale.customer||'',
-    mobile:sale.mobile||'',email:'',company:'',address:'',
-    invoice_no:invoiceNo||('LEGACY-'+String(sale.id)),date:sale.date||nowLocal().date,
-    invoice_due_date:sale.date||nowLocal().date,invoice_terms:'Due on Receipt',
-    salesperson:'',invoice_subject:'',desc:String(sale.desc||sale.item_description||''),
-    invoice_items:[],invoice_qty:1,invoice_subtotal:total,invoice_discount:0,
-    invoice_discount_percent:0,invoice_shipping:0,invoice_total:total,
-    advance_payment:Number(sale.advance_payment||0),
-    balance_payment:Number(sale.balance_payment||Math.max(0,total-Number(sale.advance_payment||0))),
-    advance_method:sale.advance_method||sale.payment_method||'cash',
-    previous_balance:0,invoice_notes:'',daily_sale_added:true,status:'saved',
-    activity_history:[],_legacy_daily_sale_id:sale.id
-  };
-  if(!Array.isArray(data.invoices))data.invoices=[];
-  data.invoices.push(legacy);
-  editSavedInvoice(legacy.id);
-}
-function viewCustomerHistoryInvoice(saleId){
-  const sale=(data.sales||[]).find(v=>String(v.id)===String(saleId));
-  if(!sale){alert('Related Daily Sale record was not found.');return;}
-  const invoiceNo=String(sale.invoice_no||sale.invoice_number||((String(sale.desc||sale.description||'').match(/Invoice\s+([A-Z0-9-]+)/i)||[])[1]||'')).trim();
-  const branch=String(sale.branch_id||'1');
-  // Resolve the exact invoice using immutable record links first. Legacy
-  // invoice-number fallback must also match the customer to avoid cross-linking
-  // another customer's invoice when old invoice numbers are duplicated.
-  const linked=(data.invoices||[]).find(v=>
-    String(v.branch_id||'1')===branch &&
-    (String(sale.linked_invoice_id||'')===String(v.id) ||
-     String(v._legacy_daily_sale_id||'')===String(sale.id) ||
-     (Array.isArray(v.activity_history)?v.activity_history:[]).some(a=>a.kind==='sale_item'&&String(a.sale_id||'')===String(sale.id)))
-  ) || (data.invoices||[]).find(v=>
-    invoiceNo &&
-    String(v.invoice_no||'').trim()===invoiceNo &&
-    String(v.branch_id||'1')===branch &&
-    String(v.customer||'').trim().toLocaleLowerCase()===String(sale.customer||'').trim().toLocaleLowerCase()
-  );
-  if(linked){viewSavedInvoice(linked.id);return;}

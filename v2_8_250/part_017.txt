@@ -1,3 +1,430 @@
+  if(!entries.length){host.innerHTML='<div class="mr-empty">No pending customer payments. All customer accounts are clear.</div>';return;}
+  host.innerHTML=entries.map(e=>`<div class="outstanding-customer">
+    <div class="outstanding-customer-head"><div class="outstanding-customer-name">${esc(e.customer)}</div><div class="outstanding-customer-total">${money(e.due)}</div></div>
+    <div class="outstanding-customer-meta">${activeBranch==='all'?esc(branchName(e.branch))+' • ':''}${e.bills?e.bills+' unpaid bill(s) • Oldest bill: '+esc(e.oldestDate||'Date not available'):'No pending invoices • Account clear'}</div>
+    <div class="outstanding-breakdown"><span class="credit-chip">Credit: ${money(e.credit)}</span><span class="balance-chip">Balance: ${money(e.balance)}</span></div>
+  </div>`).join('');
+}
+function startMonthlyDuesAutoScroll(){
+  const host=document.getElementById('monthlyDues');
+  if(!host)return;
+  if(window.monthlyDuesScrollTimer)clearInterval(window.monthlyDuesScrollTimer);
+  window.monthlyDuesScrollTimer=setInterval(()=>{
+    const panel=document.querySelector('.monthly-dues-content');
+    if(!panel || panel.scrollHeight<=panel.clientHeight+8)return;
+    const atBottom=panel.scrollTop+panel.clientHeight>=panel.scrollHeight-5;
+    panel.scrollTo({top:atBottom?0:panel.scrollTop+Math.max(80,panel.clientHeight*0.55),behavior:'smooth'});
+  },4000);
+}
+
+window.addEventListener('load',()=>{setTimeout(renderOverallOutstanding,1200);setTimeout(startMonthlyDuesAutoScroll,2500);});
+window.addEventListener('beforeunload',()=>localStorage.setItem(KEY,JSON.stringify(data)));
+
+// Add in-page Back controls without reloading or refreshing the HTML.
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureManagementBackButtons);else ensureManagementBackButtons();
+</script>
+
+
+
+<div id="creditDetailsModal" aria-hidden="true" onclick="if(event.target===this)closeCreditDetails()">
+  <div class="credit-details-box" role="dialog" aria-modal="true" aria-labelledby="creditDetailsTitle">
+    <div class="credit-details-head">
+      <h2 id="creditDetailsTitle">All Credit Customers</h2>
+      <button class="credit-details-close" type="button" onclick="closeCreditDetails()">Close ✕</button>
+    </div>
+    <div class="credit-details-body" id="creditDetailsContent"></div>
+  </div>
+</div>
+
+
+</div><div class="fozan-autocomplete-menu" style="display: none; position: fixed; z-index: 12000; max-height: 230px; overflow: auto; background: rgb(255, 255, 255); border: 1px solid rgb(216, 224, 234); border-radius: 9px; box-shadow: rgba(20, 36, 59, 0.19) 0px 8px 25px; padding: 4px;"></div><div class="fozan-autocomplete-menu" style="display: none; position: fixed; z-index: 12000; max-height: 230px; overflow: auto; background: rgb(255, 255, 255); border: 1px solid rgb(216, 224, 234); border-radius: 9px; box-shadow: rgba(20, 36, 59, 0.19) 0px 8px 25px; padding: 4px;"></div>
+<style>
+.expense-workspace-tabs{display:flex;gap:9px;margin:4px 0 17px;padding:5px;background:#f2f4f7;border-radius:12px}
+.expense-tab{flex:1;padding:12px 15px;background:transparent;color:#4b5563;font-weight:800;border:1px solid transparent}
+.expense-tab.active{background:linear-gradient(110deg,#f58220,#ff9b38);color:white;box-shadow:0 5px 13px #f5822038}
+.expense-category-chips{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 16px}
+.expense-category-chip{background:#fff4e9;border:1px solid #f5d2b5;color:#9b4b0a;border-radius:20px;padding:7px 11px;font-size:11px;font-weight:800}
+#generalExpenseSection .payroll-branch-head{margin-bottom:14px}
+#generalExpenseSection .payroll-table-wrap{overflow:auto}
+#generalExpenseSection table{min-width:680px}
+#generalExpenseSection .expense-row-actions{display:flex;gap:5px}
+#generalExpenseSection .general-expense-entry-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#generalExpenseSection .general-expense-entry-head h3{margin-right:auto}
+#generalExpenseSection .general-expense-open-btn{font-weight:800;padding:9px 14px;white-space:nowrap}
+#generalExpenseEntryPanel{padding:14px;margin:10px 0 16px;border:1px solid #e7e9ed;border-top:3px solid #f58220;border-radius:12px;background:#fffaf5}
+@media(max-width:600px){.expense-tab{padding:10px 6px;font-size:12px}}
+
+/* Invoice preview window controls and separate print/PDF actions */
+#billModal .bill-preview-window{display:flex!important;flex-direction:column!important;overflow:hidden!important}
+#billModal .bill-preview-titlebar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;background:linear-gradient(110deg,#202b3d,#34445d);border-bottom:3px solid #f58220;color:#fff}
+#billModal .bill-preview-titlebar strong{font-size:14px;letter-spacing:.2px}
+#billModal .bill-preview-window-controls{display:flex;gap:6px;align-items:center}
+#billModal .bill-preview-window-btn{width:30px;height:28px;min-width:30px;padding:0;border:1px solid #64748b;border-radius:7px;background:#46546a;color:#fff;font-size:18px;line-height:1;font-weight:800}
+#billModal .bill-preview-window-btn.close{background:#dc3545;border-color:#f16b78;font-size:21px}
+#billModal .bill-preview-window-btn:hover{filter:brightness(1.15)}
+#billModal .bill-modal-actions{display:flex;justify-content:flex-end;gap:9px;flex:0 0 auto;padding:12px 18px;background:#f4f7fa;border-top:1px solid #dce4ec}
+#billModal .bill-modal-actions button{min-width:112px;font-weight:700}
+#billModal.bill-preview-minimized .bill-preview-window{height:auto!important;max-height:none!important}
+#billModal.bill-preview-minimized .bill-paper,#billModal.bill-preview-minimized .bill-modal-actions{display:none!important}
+#billModal.bill-preview-maximized{padding:0!important}
+#billModal.bill-preview-maximized .bill-preview-window{width:100%!important;height:100%!important;max-height:100%!important;border-radius:0!important}
+@media(max-width:650px){#billModal .bill-modal-actions{padding:10px;gap:7px}#billModal .bill-modal-actions button{flex:1;min-width:0}}
+</style>
+<script>
+const FOZAN_EXPENSE_CATEGORY_KEY='fozan_general_expense_categories_v1';
+let fozanExpenseCategories=(()=>{try{const a=JSON.parse(localStorage.getItem(FOZAN_EXPENSE_CATEGORY_KEY)||'null');return Array.isArray(a)&&a.length?a:['Rent & Utilities','Salaries & Wages','Printing Materials','Office & Stationery','Maintenance & Repair','Marketing & Advertisement','Transport & Fuel','Other Expenses'];}catch(e){return ['Rent & Utilities','Salaries & Wages','Printing Materials','Office & Stationery','Maintenance & Repair','Marketing & Advertisement','Transport & Fuel','Other Expenses'];}})();
+let editingGeneralExpenseId=null;
+function switchExpenseWorkspace(which){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  const staff=which==='staff';
+  document.getElementById('staffSalarySection').style.display=staff?'':'none';
+  document.getElementById('generalExpenseSection').style.display=staff?'none':'';
+  document.getElementById('staffTabBtn').classList.toggle('active',staff);
+  document.getElementById('generalTabBtn').classList.toggle('active',!staff);
+  if(!staff){const m=document.getElementById('generalExpenseMonth');if(m&&!m.value)m.value=currentMonthKey();const d=document.getElementById('generalExpenseDate');if(d&&!d.value)d.value=nowLocal().date;renderGeneralExpenseCategories();renderGeneralExpenses();}
+}
+function saveExpenseCategoryList(){localStorage.setItem(FOZAN_EXPENSE_CATEGORY_KEY,JSON.stringify(fozanExpenseCategories));}
+async function manageExpenseCategories(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');
+  const action=await window.fozanPrompt('Category Management:\n1 = Add category\n2 = Rename category\n3 = Delete category\n\nEnter 1, 2 or 3:','');if(action===null)return;
+  if(action==='1'){const name=await window.fozanPrompt('New category name:','');if(name&&name.trim()){if(fozanExpenseCategories.some(x=>x.toLowerCase()===name.trim().toLowerCase()))return alert('Category already exists.');fozanExpenseCategories.push(name.trim());}}
+  else if(action==='2'){const old=await window.fozanPrompt('Exact category name to rename:\n'+fozanExpenseCategories.join(', '),'');if(old===null)return;const i=fozanExpenseCategories.findIndex(x=>x.toLowerCase()===old.trim().toLowerCase());if(i<0)return alert('Category not found.');const name=await window.fozanPrompt('New category name:',fozanExpenseCategories[i]);if(name&&name.trim())fozanExpenseCategories[i]=name.trim();}
+  else if(action==='3'){const old=await window.fozanPrompt('Exact category name to delete:\n'+fozanExpenseCategories.join(', '),'');if(old===null)return;const i=fozanExpenseCategories.findIndex(x=>x.toLowerCase()===old.trim().toLowerCase());if(i<0)return alert('Category not found.');if(!(await window.fozanConfirm('Delete category "'+fozanExpenseCategories[i]+'"? Existing expense entries will remain in the register.')))return;fozanExpenseCategories.splice(i,1);if(!fozanExpenseCategories.length)fozanExpenseCategories=['Other'];}
+  else return alert('Please enter 1, 2 or 3.');
+  saveExpenseCategoryList();renderGeneralExpenseCategories();renderGeneralExpenses();
+}
+function renderGeneralExpenseCategories(){
+  const select=document.getElementById('generalExpenseCategory');if(select){const current=select.value;select.innerHTML=fozanExpenseCategories.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');if(fozanExpenseCategories.includes(current))select.value=current;}
+  const chips=document.getElementById('generalExpenseCategoryChips');if(chips)chips.innerHTML=fozanExpenseCategories.map(x=>'<span class="expense-category-chip">'+esc(x)+'</span>').join('');
+}
+function generalExpenseMeta(desc){if(desc&&typeof desc==='object')return {category:desc.category||'Uncategorized',description:String(desc.desc||'')};const m=String(desc||'').match(/^\[\[FOZAN_CAT:([^\]]+)\]\]\s*/);if(!m)return {category:'Uncategorized',description:String(desc||'')};let category='Uncategorized';try{category=decodeURIComponent(m[1]);}catch(e){}return {category,description:String(desc||'').slice(m[0].length)};}
+function toggleGeneralExpenseForm(forceOpen){
+  const panel=document.getElementById('generalExpenseEntryPanel');
+  const button=document.querySelector('.general-expense-open-btn');
+  if(!panel)return;
+  const open=typeof forceOpen==='boolean'?forceOpen:panel.style.display==='none';
+  panel.style.display=open?'':'none';
+  if(button)button.textContent=open?'− Close Expense Form':'＋ Add Expense';
+  if(open){const date=document.getElementById('generalExpenseDate');if(date&&!date.value)date.value=nowLocal().date;document.getElementById('generalExpenseAmount')?.focus();}
+}
+function resetGeneralExpenseForm(){editingGeneralExpenseId=null;['generalExpenseAmount','generalExpenseDesc'].forEach(id=>document.getElementById(id).value='');document.getElementById('generalExpenseDate').value=nowLocal().date;}
+function saveGeneralExpense(){
+  if(currentUserRole!=='admin')return alert('Admin access required.');if(previewMode)return alert('Preview mode is read-only.');
+  const amount=Number(document.getElementById('generalExpenseAmount').value),category=document.getElementById('generalExpenseCategory').value,description=document.getElementById('generalExpenseDesc').value.trim(),date=document.getElementById('generalExpenseDate').value,branch_id=document.getElementById('generalExpenseBranchEntry').value;
+  if(!(amount>0))return alert('Please enter a valid amount.');if(!date)return alert('Please select expense date.');if(!category)return alert('Please add/select an expense category.');
+  const obj={amount,desc:'[[FOZAN_CAT:'+encodeURIComponent(category)+']] '+description,date,time:nowLocal().time};
+  if(editingGeneralExpenseId){const x=data.expenses.find(v=>String(v.id)===String(editingGeneralExpenseId));if(!x)return alert('Expense not found.');Object.assign(x,obj);}
+  else data.expenses.push({id:uid(),branch_id,...obj});
+  persist();resetGeneralExpenseForm();toggleGeneralExpenseForm(false);renderGeneralExpenses();renderDashboard();renderSales();
+}
+function editGeneralExpense(id){if(currentUserRole!=='admin')return;const x=data.expenses.find(v=>String(v.id)===String(id));if(!x)return;toggleGeneralExpenseForm(true);const meta=generalExpenseMeta(x);editingGeneralExpenseId=x.id;document.getElementById('generalExpenseAmount').value=x.amount;document.getElementById('generalExpenseCategory').value=meta.category;document.getElementById('generalExpenseDesc').value=meta.description;document.getElementById('generalExpenseDate').value=x.date||nowLocal().date;document.getElementById('generalExpenseBranchEntry').value=String(x.branch_id||'1');}
+async function deleteGeneralExpense(id){if(currentUserRole!=='admin')return;if(previewMode)return alert('Preview mode is read-only.');const x=data.expenses.find(v=>String(v.id)===String(id));if(!x)return;if(!(await window.fozanConfirm('Delete this general expense?')))return;data.expenses=data.expenses.filter(v=>String(v.id)!==String(id));if(CLOUD_WRITE_ENABLED && CLOUD_ENABLED)cloudDeleteRow('fozan_expenses',id);persist();renderGeneralExpenses();renderDashboard();renderSales();}
+function renderGeneralExpenses(){
+  if(currentUserRole!=='admin')return;renderGeneralExpenseCategories();const month=document.getElementById('generalExpenseMonth')?.value||currentMonthKey(),branch=document.getElementById('generalExpenseBranch')?.value||'all';
+  const rows=data.expenses.filter(x=>String(x.date||'').slice(0,7)===month&&(branch==='all'||String(x.branch_id||'1')===branch)).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  const total=rows.reduce((n,x)=>n+Number(x.amount||0),0);document.getElementById('generalExpenseTotal').textContent=money(total);
+  const host=document.getElementById('generalExpenseTable');if(!rows.length){host.innerHTML='<div class="empty">No general expenses for this month.</div>';return;}
+  host.innerHTML='<table><thead><tr><th>Date</th><th>Branch</th><th>Category</th><th>Description</th><th>Amount</th><th>Actions</th></tr></thead><tbody>'+rows.map(x=>{const m=generalExpenseMeta(x);return '<tr><td>'+esc(x.date||'—')+'</td><td>'+esc(branchName(x.branch_id||'1'))+'</td><td><b>'+esc(m.category)+'</b></td><td>'+esc(m.description||'—')+'</td><td class="expense"><b>'+money(x.amount)+'</b></td><td><div class="expense-row-actions"><button class="muted" onclick="editGeneralExpense(\''+String(x.id).replace(/'/g,"\'")+'\')">Edit</button><button class="danger" onclick="deleteGeneralExpense(\''+String(x.id).replace(/'/g,"\'")+'\')">Delete</button></div></td></tr>';}).join('')+'</tbody></table>';
+}
+document.addEventListener('DOMContentLoaded',()=>{try{previewStaffSalary();}catch(e){}});
+</script>
+
+
+<style>
+/* Compact centered full-workspace tabs: retain the full page, with a little breathing room. */
+.side-view.active{
+  padding:18px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  overflow:auto!important;
+}
+.side-view.active > :first-child{
+  width:min(96vw, 1480px)!important;
+  max-width:1480px!important;
+  height:min(92vh, 980px)!important;
+  max-height:92vh!important;
+  min-height:0!important;
+  margin:auto!important;
+  overflow:auto!important;
+  border-radius:12px!important;
+  box-shadow:0 16px 48px #10182735!important;
+}
+.side-view.active .zoho-customer-page,
+.side-view.active .zoho-item-page{
+  height:100%!important;
+  max-height:100%!important;
+  overflow:hidden!important;
+}
+.side-view.active .zoho-customer-scroll,
+.side-view.active .zoho-item-scroll{
+  min-height:0!important;
+  overflow:auto!important;
+}
+@media(max-width:700px){
+  .side-view.active{padding:8px!important}
+  .side-view.active > :first-child{
+    width:calc(100vw - 16px)!important;
+    height:calc(100vh - 16px)!important;
+    max-height:calc(100vh - 16px)!important;
+  }
+}
+
+</style>
+
+
+<div id="fozanNoticeOverlay" role="dialog" aria-modal="true" aria-labelledby="fozanNoticeTitle">
+  <div class="fozan-notice-box">
+    <div class="fozan-notice-head" id="fozanNoticeTitle">FOZAN Printing Press</div>
+    <div class="fozan-notice-message" id="fozanNoticeMessage"></div>
+    <div id="fozanNoticeInputWrap" style="display:none;padding:0 20px 16px"><input id="fozanNoticeInput" type="text" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;outline-color:#f58220"></div>
+    <div class="fozan-notice-actions" style="gap:10px"><button type="button" id="fozanNoticeCancel" style="display:none;background:#e5e7eb;color:#263244">Cancel</button><button type="button" id="fozanNoticeOk">OK</button></div>
+  </div>
+</div>
+<script>
+(function(){
+  const overlay=document.getElementById('fozanNoticeOverlay');
+  const message=document.getElementById('fozanNoticeMessage');
+  const ok=document.getElementById('fozanNoticeOk');
+  const cancel=document.getElementById('fozanNoticeCancel');
+  const title=document.getElementById('fozanNoticeTitle');
+  const inputWrap=document.getElementById('fozanNoticeInputWrap');
+  const input=document.getElementById('fozanNoticeInput');
+  let active=null, queue=[];
+  function next(){
+    if(active||!queue.length||!overlay)return;
+    active=queue.shift();
+    message.textContent=active.message;
+    title.textContent=active.kind==='confirm'?'FOZAN Printing Press — Confirmation':active.kind==='prompt'?'FOZAN Printing Press — Enter Details':'FOZAN Printing Press';
+    cancel.style.display=(active.kind==='confirm'||active.kind==='prompt')?'':'none';
+    inputWrap.style.display=active.kind==='prompt'?'':'none';
+    input.value=active.kind==='prompt'?(active.defaultValue||''):'';
+    overlay.classList.add('open');
+    if(active.kind==='prompt'){input.focus();input.select();}else ok.focus();
+  }
+  function finish(result){
+    if(!active)return;
+    const done=active.resolve;
+    active=null;
+    overlay.classList.remove('open');
+    inputWrap.style.display='none';
+    done(result);
+    setTimeout(next,0);
+  }
+  ok.addEventListener('click',()=>finish(active?.kind==='prompt'?input.value:true));
+  cancel.addEventListener('click',()=>finish(false));
+  document.addEventListener('keydown',e=>{
+    if(!active)return;
+    if(e.key==='Escape'&&(active.kind==='confirm'||active.kind==='prompt')){e.preventDefault();finish(active.kind==='prompt'?null:false);}
+    else if(e.key==='Enter'){e.preventDefault();finish(active.kind==='prompt'?input.value:true);}
+  });
+  window.alert=function(text){return new Promise(resolve=>{queue.push({kind:'alert',message:String(text??''),resolve:()=>resolve()});next();});};
+  window.fozanConfirm=function(text){return new Promise(resolve=>{queue.push({kind:'confirm',message:String(text??''),resolve});next();});};
+  window.fozanPrompt=function(text,defaultValue=''){return new Promise(resolve=>{queue.push({kind:'prompt',message:String(text??''),defaultValue:String(defaultValue??''),resolve});next();});};
+})();
+</script>
+
+
+<div id="fozanPasswordResetModal" style="display:none;position:fixed;inset:0;z-index:300000;background:#101827dd;align-items:center;justify-content:center;padding:18px;font-family:Arial,sans-serif">
+  <div style="background:#fff;width:min(420px,100%);padding:26px;border-radius:16px;box-shadow:0 18px 48px #0006">
+    <h2 style="margin:0 0 8px;color:#172033">Set New Password</h2>
+    <p style="color:#64748b;font-size:14px">Enter a new password for your Fozan account.</p>
+    <label for="fozanNewPassword">New Password</label>
+    <input id="fozanNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px">
+    <label for="fozanConfirmNewPassword">Confirm New Password</label>
+    <input id="fozanConfirmNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Re-enter new password" style="width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;margin:6px 0 12px">
+    <button type="button" onclick="saveFozanNewPassword()" style="width:100%;padding:12px;background:#f58220;color:#fff;border:0;border-radius:8px;font-weight:700;cursor:pointer">Update Password</button>
+    <div id="fozanResetMessage" role="status" style="margin-top:12px;color:#b45309;font-size:13px"></div>
+  </div>
+</div>
+<script>
+(function(){
+  if(!supabaseClient)return;
+  const resetModal=document.getElementById('fozanPasswordResetModal');
+  const showReset=()=>{if(resetModal){resetModal.style.display='flex';document.body.classList.remove('fozan-authenticated');}};
+  supabaseClient.auth.onAuthStateChange((event)=>{
+    if(event==='PASSWORD_RECOVERY')setTimeout(showReset,0);
+  });
+  window.addEventListener('load',async()=>{
+    const isRecovery=new URLSearchParams(window.location.search).get('fozan-recovery')==='1'||window.location.hash.includes('type=recovery');
+    if(isRecovery){
+      try{const {data}=await supabaseClient.auth.getSession();if(data.session)showReset();}catch(e){console.error(e);}
+      return;
+    }
+    try{
+      const {data,error}=await supabaseClient.auth.getSession();
+      // V2.8.196 security fix: never auto-enter the application from a saved
+      // session or legacy sessionStorage key. Require a fresh password login.
+      try{sessionStorage.removeItem('fozan_user_session');}catch(e){}
+      if(!error && data.session){
+        await supabaseClient.auth.signOut();
+      }
+      document.body.classList.remove('fozan-authenticated','admin-role');
+      const login=document.getElementById('fozanLogin');
+      if(login)login.style.display='flex';
+      document.documentElement.classList.remove('fozan-session-restoring');
+    }catch(e){console.error('Could not restore Supabase session:',e);}
+  });
+})();
+</script>
+<style>\n
+/* Add Invoice window controls styled to match the Invoice Management title bar */
+body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-topbar{
+  background:linear-gradient(110deg,#172235 0%,#202b3d 100%)!important;
+  border:1px solid #344258!important;border-bottom:3px solid #f58220!important;
+  border-radius:12px!important;color:#fff!important;
+  min-height:58px;padding:10px 14px!important;margin:0 0 18px!important;
+  box-shadow:0 5px 16px #11182722!important;gap:12px!important
+}
+body.invoice-workspace-active .zoho-invoice-heading .bill-icon{
+  width:32px!important;height:32px!important;flex:0 0 32px!important;
+  display:grid!important;place-items:center!important;border-radius:8px!important;
+  background:#ffffff18!important;color:#ffad63!important;font-size:17px!important
+}
+body.invoice-workspace-active .zoho-invoice-heading h3{color:#fff!important;font-weight:800!important}
+body.invoice-workspace-active .zoho-invoice-actions{margin-left:auto;flex-wrap:nowrap}
+.add-invoice-window-controls{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.add-invoice-window-btn{
+  width:31px;height:31px;min-width:31px;padding:0;border-radius:7px;
+  display:grid;place-items:center;font-size:17px;font-weight:800;line-height:1;
+  color:#fff;background:#40516a;border:1px solid #596b84;box-shadow:none
+}
+.add-invoice-window-btn.minimize{background:#40516a}
+.add-invoice-window-btn.maximize{background:#40516a}
+.add-invoice-window-btn.close{background:#e63750;border-color:#f05a6d}
+.add-invoice-window-btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+body.invoice-workspace-active.add-invoice-minimized #billGeneratorPanel .bill-generator-content{display:none!important}
+body.invoice-workspace-active.add-invoice-windowed #billGeneratorPanel{
+  inset:4vh 4vw!important;width:92vw!important;height:92vh!important;
+  border:1px solid #cbd3de!important;border-radius:14px!important;
+  box-shadow:0 18px 60px #0005!important
+}
+body.invoice-workspace-active.add-invoice-windowed #billGeneratorPanel .zoho-invoice-topbar{
+  top:0!important;border-radius:10px!important
+}
+@media(max-width:760px){
+ body.invoice-workspace-active #billGeneratorPanel .zoho-invoice-topbar{flex-wrap:wrap;gap:8px!important}
+ body.invoice-workspace-active .zoho-invoice-actions{margin-left:0;order:3;width:100%;flex-wrap:wrap}
+ .add-invoice-window-controls{margin-left:auto}
+}
+\n</style><script>
+(function(){
+  function bindDailySaleSavedItems(){
+    const customer=document.getElementById('sCustomer');
+    const desc=document.getElementById('sDesc');
+    const qty=document.getElementById('sQty');
+    const amount=document.getElementById('sAmount');
+    if(customer){
+      ['input','change'].forEach(ev=>customer.addEventListener(ev,()=>{
+        refreshCustomerDescriptionSuggestions();
+        applySavedItemToDailySale();
+      }));
+    }
+    if(desc){
+      ['input','change'].forEach(ev=>desc.addEventListener(ev,applySavedItemToDailySale));
+    }
+    if(qty)qty.addEventListener('input',updateDailySaleSavedItemPrice);
+    if(amount)amount.addEventListener('input',()=>{
+      const d=document.getElementById('sDesc');
+      if(!d?.dataset.savedItemId)return;
+      const type=document.getElementById('sType')?.value||'';
+      if(type==='cash_balance'||type==='online_balance'){
+        const total=Number(d.dataset.savedItemTotal||0);
+        const received=Math.max(0,Number(amount.value||0));
+        const balance=document.getElementById('sBalancePayment');
+        if(balance)balance.value=String(Math.max(0,total-received));
+      }
+    });
+    const type=document.getElementById('sType');
+    if(type)type.addEventListener('change',()=>{
+      if(document.getElementById('sDesc')?.dataset.savedItemId)updateDailySaleSavedItemPrice();
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindDailySaleSavedItems);
+  else bindDailySaleSavedItems();
+})();
+</script>
+
+<style id="fozan-invoice-alignment-final">
+/* One shared five-track grid: four aligned data columns plus a dedicated delete-button rail. */
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header,
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+  display:grid!important;
+  grid-template-columns:minmax(0,52fr) minmax(0,15fr) minmax(0,17fr) minmax(0,16fr) 32px!important;
+  width:100%!important;
+  max-width:100%!important;
+  column-gap:0!important;
+  box-sizing:border-box!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header{
+  align-items:stretch!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header span{
+  min-width:0!important;
+  box-sizing:border-box!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .invoice-items-header::after{
+  content:""!important;
+  display:block!important;
+  grid-column:5!important;
+  grid-row:1!important;
+  border-left:1px solid #91c4f7!important;
+  background:#eff7fd!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item{
+  position:relative!important;
+  grid-template-rows:minmax(42px,auto) minmax(42px,auto)!important;
+  align-items:stretch!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:visible!important;
+  box-sizing:border-box!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item>.custom-item-desc{
+  grid-column:1!important;grid-row:1!important;
+  box-sizing:border-box!important;width:100%!important;min-width:0!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item>.custom-item-description{
+  grid-column:1!important;grid-row:2!important;
+  box-sizing:border-box!important;width:100%!important;min-width:0!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields{
+  display:contents!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields>div:first-child{
+  grid-column:2!important;grid-row:1 / span 2!important;
+  box-sizing:border-box!important;min-width:0!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-item-fields>div:nth-child(2){
+  grid-column:3!important;grid-row:1 / span 2!important;
+  box-sizing:border-box!important;min-width:0!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-line-amount{
+  grid-column:4!important;grid-row:1 / span 2!important;
+  box-sizing:border-box!important;min-width:0!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+  align-items:center!important;
+}
+body.invoice-workspace-active #billGeneratorPanel #customBillItems .custom-bill-item>.custom-remove-item{
+  grid-column:5!important;grid-row:1 / span 2!important;
+  position:static!important;inset:auto!important;transform:none!important;float:none!important;
+  justify-self:center!important;align-self:center!important;
+  z-index:5!important;width:25px!important;min-width:25px!important;height:25px!important;
+  margin:0!important;padding:0!important;display:flex!important;
+  align-items:center!important;justify-content:center!important;
+  border:1px solid #fecaca!important;border-radius:5px!important;
+  background:#fff1f2!important;color:#dc2626!important;
+  font-size:18px!important;font-weight:700!important;line-height:1!important;cursor:pointer!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-item-qty,
+body.invoice-workspace-active #billGeneratorPanel .custom-item-rate{
+  width:100%!important;max-width:100%!important;box-sizing:border-box!important;
+}
+/* Keep discount/payment inputs on one consistent row and totals in a tidy 3x2 grid. */
+body.invoice-workspace-active #billGeneratorPanel .invoice-bottom-fields{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:12px!important;max-width:none!important;width:100%!important;align-items:end!important;
+}
+body.invoice-workspace-active #billGeneratorPanel .custom-live-totals{
   display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
   gap:4px 12px!important;width:100%!important;max-width:none!important;
   margin:14px 0 18px!important;padding:12px 0!important;box-sizing:border-box!important;
@@ -113,7 +540,7 @@ body>header button[onclick="logoutFozan()"]{border:0!important;border-radius:9px
  border-color:#ff9b39!important;box-shadow:0 5px 14px #f5822038!important}
 .side-link.active>span{background:#ffffff25!important;color:#fff!important}
 .fozan-sidebar:after{
- content:"▣  Fozan Press Software     Version: V2.8.232";display:block!important;margin:18px 2px 0!important;
+ content:"▣  Fozan Press Software     Version: V2.8.250";display:block!important;margin:18px 2px 0!important;
  padding:13px 9px!important;border:1px solid var(--fp-orange)!important;border-radius:10px!important;
  color:#f4f6f9!important;font-size:10px!important;font-weight:800!important;letter-spacing:.1px!important;
  background:#ffffff08!important;text-align:center!important
@@ -571,430 +998,3 @@ body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div.grand{
 body.invoice-workspace-active #billGeneratorPanel .custom-live-totals>div.balance{background:linear-gradient(100deg,#effcf3,#fff)!important;border-color:#a9e7bd!important}
 @media(max-width:900px){body.invoice-workspace-active #billGeneratorPanel .fp-field{padding-left:0!important}body.invoice-workspace-active #billGeneratorPanel .fp-field:before{display:none!important}}
 </style>
-
-<script id="fp-daily-sale-summary-mirror-v256">
-(function(){
- function fpMirrorDailySaleSummary(){
-  const $=id=>document.getElementById(id); if(!$('sQty'))return;
-  const qty=$('sQty').value||'1',cash=Number($('sAmount').value||0),totalText=$('sTotalDisplay').value||'Rs. 0',bal=Number(($('sBalancePayment').value||0));
-  const money=n=>'Rs. '+Number(n||0).toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2});
-  const t=$('sType');const type=t&&t.options[t.selectedIndex]?t.options[t.selectedIndex].text:'—';
-  if($('fpSaleSummaryQty'))$('fpSaleSummaryQty').textContent=qty;
-  if($('fpSaleSummaryCash'))$('fpSaleSummaryCash').textContent=money(cash);
-  if($('fpSaleSummaryType'))$('fpSaleSummaryType').textContent=type;
-  if($('fpSaleSummaryTotal'))$('fpSaleSummaryTotal').textContent=totalText;
-  if($('fpSaleSummaryBalance'))$('fpSaleSummaryBalance').textContent=money(bal);
- }
- document.addEventListener('input',e=>{if(e.target.closest('#saleModal'))fpMirrorDailySaleSummary()});
- document.addEventListener('change',e=>{if(e.target.closest('#saleModal'))fpMirrorDailySaleSummary()});
- document.addEventListener('click',e=>{if(e.target.closest('#saleModal'))setTimeout(fpMirrorDailySaleSummary,30)});
- const oldNew=window.newSale; if(typeof oldNew==='function')window.newSale=function(){oldNew.apply(this,arguments);setTimeout(fpMirrorDailySaleSummary,30)};
- const oldEdit=window.editSale; if(typeof oldEdit==='function')window.editSale=function(){oldEdit.apply(this,arguments);setTimeout(fpMirrorDailySaleSummary,30)};
- document.addEventListener('DOMContentLoaded',fpMirrorDailySaleSummary);
-})();
-</script>
-
-<style id="fp-daily-sale-viewport-fix-v258">
-/* Keep the Daily Sale overlay attached to the viewport, above the sidebar. */
-#saleModal.fp-sale-viewport-root{
-  position:fixed!important;
-  inset:0!important;
-  left:0!important;right:0!important;top:0!important;bottom:0!important;
-  width:auto!important;height:auto!important;
-  box-sizing:border-box!important;
-  display:none;
-  align-items:center!important;
-  justify-content:center!important;
-  padding:12px!important;
-  margin:0!important;
-  z-index:2147483000!important;
-  overflow:auto!important;
-  background:rgba(12,18,29,.62)!important;
-  backdrop-filter:blur(5px)!important;
-}
-#saleModal.fp-sale-viewport-root[style*="display: flex"],
-#saleModal.fp-sale-viewport-root[style*="display:flex"]{display:flex!important}
-#saleModal.fp-sale-viewport-root .sale-modal-box{
-  flex:0 1 1280px!important;
-  width:min(1280px,97vw)!important;
-  max-width:1280px!important;
-  max-height:94vh!important;
-  margin:auto!important;
-  box-sizing:border-box!important;
-}
-#saleModal.fp-sale-viewport-root.sale-maximized{padding:0!important}
-#saleModal.fp-sale-viewport-root.sale-maximized .sale-modal-box{
-  width:100vw!important;height:100vh!important;max-width:none!important;max-height:100vh!important;
-}
-@media(max-width:650px){
- #saleModal.fp-sale-viewport-root{padding:5px!important}
- #saleModal.fp-sale-viewport-root .sale-modal-box{width:100%!important;max-height:99vh!important}
-}
-</style>
-<script id="fp-daily-sale-move-to-viewport-v258">
-(function(){
-  function attachDailySaleToViewport(){
-    var modal=document.getElementById('saleModal');
-    if(!modal || modal.dataset.fpViewportAttached==='1') return;
-    /* Moving only the existing modal node preserves its IDs, controls and handlers. */
-    document.body.appendChild(modal);
-    modal.classList.add('fp-sale-viewport-root');
-    modal.dataset.fpViewportAttached='1';
-  }
-  if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',attachDailySaleToViewport,{once:true});
-  }else{
-    attachDailySaleToViewport();
-  }
-})();
-</script>
-
-<style id="fp-daily-sale-layout-v260">
-/* V2.6.0: rebuild Daily Sale layout against the supplied reference. No business logic or field IDs changed. */
-#saleModal{position:fixed!important;inset:0!important;z-index:2147483646!important;display:none;align-items:center!important;justify-content:center!important;padding:12px!important;box-sizing:border-box!important;background:rgba(12,18,29,.66)!important;backdrop-filter:blur(5px)!important}
-#saleModal[style*="display: block"],#saleModal[style*="display:flex"],#saleModal[style*="display: flex"]{display:flex!important}
-#saleModal .sale-modal-box{box-sizing:border-box!important;position:relative!important;display:flex!important;flex-direction:column!important;width:min(1280px,96vw)!important;height:min(760px,94vh)!important;max-height:94vh!important;min-height:560px!important;margin:auto!important;overflow:hidden!important;border:2px solid #f58220!important;border-radius:25px!important;background:#fff!important;box-shadow:0 25px 80px rgba(0,0,0,.38)!important}
-#saleModal .sale-modal-titlebar{box-sizing:border-box!important;flex:0 0 108px!important;min-height:108px!important;height:108px!important;padding:14px 22px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;position:relative!important;overflow:hidden!important;background:linear-gradient(110deg,#101010 0%,#202020 50%,#f58200 100%)!important;border:0!important;border-bottom:7px solid #f58220!important;color:#fff!important}
-#saleModal .sale-modal-titlebar:after{content:""!important;position:absolute!important;right:12%!important;bottom:-39px!important;width:38%!important;height:70px!important;border-radius:50% 50% 0 0!important;background:linear-gradient(180deg,#fff 0 48%,#ff8a00 50% 100%)!important;transform:rotate(-7deg)!important;opacity:.96!important;pointer-events:none!important}
-#saleModal .fp-sale-brand,#saleModal .sale-window-controls{position:relative!important;z-index:2!important}
-#saleModal .sale-modal-content{box-sizing:border-box!important;flex:1 1 auto!important;min-height:0!important;width:100%!important;max-height:none!important;overflow-y:auto!important;overflow-x:hidden!important;display:grid!important;grid-template-columns:190px minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto auto auto auto auto!important;align-content:center!important;align-items:center!important;gap:13px 16px!important;padding:18px 20px 18px!important;background:linear-gradient(135deg,#fff 0%,#fff 76%,#fff7ed 100%)!important;position:relative!important}
-/* Left-side printer illustration column from the reference image. */
-#saleModal .sale-modal-content:before{content:"🖨️"!important;grid-column:1!important;grid-row:1 / span 4!important;align-self:center!important;justify-self:center!important;display:grid!important;place-items:center!important;width:170px!important;height:210px!important;font-size:132px!important;line-height:1!important;filter:drop-shadow(0 12px 8px rgba(0,0,0,.18))!important;pointer-events:none!important}
-/* The reference uses the total/balance cards below the form, not a second summary panel. */
-#saleModal .fp-sale-summary{display:none!important}
-#saleModal .sale-customer-grid{grid-column:2 / 4!important;grid-row:1!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:12px 16px!important;min-width:0!important;margin:0!important;padding:17px 17px 12px!important;border:1px solid #e3e8ef!important;border-radius:16px!important;background:#fff!important;box-shadow:0 5px 18px #15223812!important;position:relative!important}
-#saleModal .sale-customer-grid:before{content:"♟  Customer Information"!important;grid-column:1/-1!important;display:block!important;margin:-17px -17px 2px!important;padding:11px 16px!important;border-radius:15px 15px 0 0!important;background:linear-gradient(100deg,#f36b00,#ff9b16)!important;color:#fff!important;font-size:18px!important;font-weight:900!important}
-#saleModal .sale-modal-content>.sale-field,#saleModal .sale-modal-content>.sale-quantity-grid{box-sizing:border-box!important;min-width:0!important;width:100%!important;margin:0!important;padding:3px 2px!important;align-self:center!important}
-#saleModal .sale-modal-content>.sale-field label,#saleModal .sale-quantity-grid .sale-field label{display:block!important;margin:0 0 6px!important;color:#171d29!important;font-size:14px!important;font-weight:850!important}
-#saleModal .sale-modal-content input,#saleModal .sale-modal-content select{box-sizing:border-box!important;display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;height:43px!important;margin:0!important;border:1px solid #c7ced9!important;border-radius:10px!important;background:#fff!important;color:#172033!important;font-size:14px!important;padding:9px 12px!important;box-shadow:inset 0 1px 2px #00000008!important}
-#saleModal .sale-modal-content input:focus,#saleModal .sale-modal-content select:focus{border-color:#f58220!important;outline:3px solid #f5822020!important}
-/* Explicit placement prevents nth-of-type rules from putting Quantity over the summary. */
-#saleModal .sale-modal-content>.sale-field:has(#sDesc){grid-column:2!important;grid-row:2!important}
-#saleModal .sale-modal-content>.sale-quantity-grid{grid-column:3!important;grid-row:2!important;display:block!important}
-#saleModal .sale-quantity-grid .sale-field{width:100%!important;margin:0!important}
-#saleModal .sale-modal-content>#amountField{grid-column:2!important;grid-row:3!important}
-#saleModal .sale-modal-content>.sale-field:has(#sType){grid-column:3!important;grid-row:3!important}
-#saleModal .sale-modal-content>.sale-total-display{grid-column:2!important;grid-row:4!important}
-#saleModal .sale-modal-content>#balanceField{grid-column:3!important;grid-row:4!important}
-#saleModal .sale-total-display input{height:70px!important;background:linear-gradient(100deg,#fff0dc,#ffe1c5)!important;border:1px solid #f5c28e!important;color:#e35d00!important;font-size:25px!important;font-weight:950!important}
-#saleModal .sale-type-help{display:block!important;margin:6px 0 0!important;padding:0 3px!important;color:#596579!important;font-size:11px!important;line-height:1.4!important;border:0!important;background:transparent!important}
-#saleModal .sale-modal-content>.sale-field.field-hidden{display:none!important}
-#saleModal .sale-modal-actions{grid-column:2 / 4!important;grid-row:5!important;display:flex!important;justify-content:center!important;align-items:center!important;gap:18px!important;width:100%!important;margin:0!important;padding:12px 0 2px!important;border-top:1px solid #e7edf4!important}
-#saleModal .sale-modal-actions button{box-sizing:border-box!important;min-width:260px!important;width:260px!important;height:56px!important;margin:0!important;border-radius:13px!important;font-size:18px!important;font-weight:900!important;box-shadow:0 4px 10px #17233720!important}
-#saleModal .sale-modal-actions button.success{background:linear-gradient(110deg,#f58200,#f05b00)!important;border:2px solid #fff!important;outline:1px solid #f58220!important;color:#fff!important}
-#saleModal .sale-modal-actions button.muted{background:linear-gradient(110deg,#f4f5f8,#e4e8ef)!important;border:1px solid #c4ccd8!important;color:#172033!important}
-#saleModal.sale-minimized .sale-modal-box{width:min(760px,96vw)!important;height:60px!important;min-height:60px!important;max-height:60px!important}
-#saleModal.sale-minimized .sale-modal-content{display:none!important}
-#saleModal.sale-maximized{padding:6px!important}
-#saleModal.sale-maximized .sale-modal-box{width:100%!important;height:100%!important;max-height:100%!important;min-height:0!important;border-radius:12px!important}
-@media(max-width:900px){#saleModal .sale-modal-box{width:98vw!important;height:94vh!important;min-height:0!important}#saleModal .sale-modal-content{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-content:start!important}#saleModal .sale-modal-content:before{display:none!important}#saleModal .sale-customer-grid{grid-column:1/3!important}#saleModal .sale-modal-content>.sale-field:has(#sDesc){grid-column:1!important;grid-row:auto!important}#saleModal .sale-modal-content>.sale-quantity-grid{grid-column:2!important;grid-row:auto!important}#saleModal .sale-modal-content>#amountField{grid-column:1!important;grid-row:auto!important}#saleModal .sale-modal-content>.sale-field:has(#sType){grid-column:2!important;grid-row:auto!important}#saleModal .sale-modal-content>.sale-total-display{grid-column:1!important;grid-row:auto!important}#saleModal .sale-modal-content>#balanceField{grid-column:2!important;grid-row:auto!important}#saleModal .sale-modal-actions{grid-column:1/3!important;grid-row:auto!important}}
-@media(max-width:560px){#saleModal{padding:5px!important}#saleModal .sale-modal-box{width:100vw!important;height:96vh!important;border-radius:14px!important}#saleModal .sale-modal-titlebar{flex-basis:78px!important;height:78px!important;min-height:78px!important;padding:8px 10px!important}#saleModal .fp-sale-brand-mark{width:38px!important;height:38px!important;font-size:27px!important}#saleModal .fp-sale-brand>span:nth-child(2) strong{font-size:17px!important}#saleModal .fp-sale-brand>span:nth-child(2) small{font-size:10px!important}#saleModal .fp-sale-brand i,#saleModal .fp-sale-heading-icon{display:none!important}#saleModal .fp-sale-heading-copy strong{font-size:16px!important}#saleModal .fp-sale-heading-copy small{font-size:10px!important}#saleModal .sale-window-btn{width:32px!important;height:32px!important}#saleModal .sale-modal-content{grid-template-columns:minmax(0,1fr)!important;gap:10px!important;padding:12px!important}#saleModal .sale-customer-grid{grid-column:1!important;grid-template-columns:1fr!important}#saleModal .sale-modal-content>.sale-field:has(#sDesc),#saleModal .sale-modal-content>.sale-quantity-grid,#saleModal .sale-modal-content>#amountField,#saleModal .sale-modal-content>.sale-field:has(#sType),#saleModal .sale-modal-content>.sale-total-display,#saleModal .sale-modal-content>#balanceField{grid-column:1!important;grid-row:auto!important}#saleModal .sale-modal-actions{grid-column:1!important;grid-row:auto!important;gap:8px!important}#saleModal .sale-modal-actions button{width:50%!important;min-width:0!important;height:48px!important;font-size:14px!important}}
-</style>
-
-
-<style id="fozan-invoice-window-real-page-v2815">
-/* V2.8.18: Applied to the actual app document, not the generated print template. */
-body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized){
-  position:fixed!important;inset:0!important;z-index:10060!important;
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  width:100vw!important;height:100vh!important;min-height:100vh!important;
-  margin:0!important;padding:20px!important;box-sizing:border-box!important;
-  overflow:hidden!important;background:rgba(15,23,42,.58)!important;
-}
-body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized)>.invoice-register-panel{
-  display:flex!important;flex-direction:column!important;
-  width:min(94vw,1320px)!important;max-width:1320px!important;
-  height:92vh!important;min-height:92vh!important;max-height:92vh!important;
-  margin:0!important;padding:20px!important;box-sizing:border-box!important;
-  overflow:hidden!important;
-}
-body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized)>.invoice-register-panel>.monthly-dues-content{
-  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
-  width:100%!important;min-height:0!important;overflow:hidden!important;
-}
-body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-tools{
-  display:grid!important;grid-template-columns:minmax(220px,1fr) minmax(180px,238px)!important;
-  flex:0 0 auto!important;gap:10px!important;width:100%!important;margin:0 0 10px!important;
-}
-body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-tools input,
-body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-tools select{
-  width:100%!important;min-width:0!important;margin:0!important;
-}
-body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) #invoiceRegisterList{
-  flex:1 1 auto!important;width:100%!important;min-height:0!important;
-  overflow:auto!important;overscroll-behavior:contain!important;
-}
-body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-table{
-  width:100%!important;min-width:900px!important;
-}
-@media(max-width:760px){
-  body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized){
-    padding:10px!important;
-  }
-  body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized)>.invoice-register-panel{
-    width:calc(100vw - 20px)!important;height:calc(100vh - 20px)!important;
-    min-height:0!important;max-height:calc(100vh - 20px)!important;padding:14px!important;
-  }
-  body.invoices-register-fullscreen #side-invoices.active:not(.invoice-window-maximized):not(.invoice-window-minimized) .invoice-register-tools{
-    grid-template-columns:minmax(0,1fr)!important;gap:5px!important;
-  }
-}
-</style>
-
-
-<style id="fozan-daily-sales-row-actions-v2840">
-#salesLedger td.actions{min-width:245px}
-#salesLedger .daily-sale-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:220px}
-#salesLedger .daily-sale-row-actions button{padding:6px 8px;margin:0;min-height:30px;border-radius:7px;font-size:11px;font-weight:700;white-space:nowrap}
-#salesLedger .daily-sale-row-actions button.muted{background:#e7edf5!important;color:#263a55!important;border:1px solid #cbd5e1}
-#salesLedger .daily-sale-row-actions button.success{background:#198754!important;color:#fff!important}
-#salesLedger .daily-sale-row-actions button.danger{background:#c93636!important;color:#fff!important}
-@media(max-width:700px){#salesLedger td.actions{min-width:210px}#salesLedger .daily-sale-row-actions{min-width:190px}}
-</style>
-
-
-<style id="fozan-daily-sales-v2841">
-#salesLedger .daily-sale-row-actions button:disabled{
-  opacity:.38!important;filter:grayscale(.75)!important;cursor:not-allowed!important;
-  transform:none!important;animation:none!important;box-shadow:none!important
-}
-#salesLedger .daily-sale-row-actions button:disabled:hover{
-  transform:none!important;animation:none!important;filter:grayscale(.75)!important
-}
-#salesLedger th:nth-last-child(5){white-space:nowrap}
-</style>
-
-
-<style id="fozan-monthly-report-date-range-v2842">
-#fullMonthlyReport .mr-tools{align-items:flex-end}
-#fullMonthlyReport .mr-filter-field{display:flex;flex-direction:column;gap:5px;min-width:145px}
-#fullMonthlyReport .mr-filter-field label{font-size:11px}
-#fullMonthlyReport .mr-filter-field input{width:100%;min-width:145px}
-#fullMonthlyReport .mr-date-range{display:flex;align-items:flex-end;gap:7px;flex-wrap:wrap;padding:9px;border:1px solid #34445f;border-radius:11px;background:#0e1b30}
-#fullMonthlyReport .mr-date-range button{min-height:39px;white-space:nowrap}
-#fullMonthlyReport .mr-date-range .mr-range-apply{background:#f58220;color:#17243a}
-#fullMonthlyReport .mr-date-range .mr-range-clear{background:#2a3951;color:#fff;border:1px solid #465873}
-#fullMonthlyReport .mr-section-head .mr-range-caption{color:#ffb15f;font-size:12px;font-weight:700}
-@media(max-width:900px){
- #fullMonthlyReport .mr-tools{width:100%;align-items:stretch}
- #fullMonthlyReport .mr-date-range{width:100%}
- #fullMonthlyReport .mr-filter-field{flex:1;min-width:130px}
-}
-@media(max-width:560px){
- #fullMonthlyReport .mr-date-range{display:grid;grid-template-columns:1fr 1fr}
- #fullMonthlyReport .mr-date-range button{width:100%}
-}
-@media print{
- #fullMonthlyReport .mr-date-range,#fullMonthlyReport .mr-tools>button{display:none!important}
-}
-</style>
-
-
-<style id="fozan-report-branch-calendar-v2843">
-#fullMonthlyReport .mr-tools{align-items:flex-end}
-#fullMonthlyReport #mrBranchFilter{width:100%;min-width:175px}
-#fullMonthlyReport .mr-date-input-wrap{display:flex;align-items:center;gap:5px;width:100%}
-#fullMonthlyReport .mr-date-input-wrap input{min-width:0!important;width:100%;flex:1}
-#fullMonthlyReport .mr-date-input-wrap .mr-calendar-btn{
- flex:0 0 40px;width:40px;min-width:40px;height:40px;padding:0;
- display:grid;place-items:center;border:1px solid #526783;border-radius:9px;
- background:linear-gradient(135deg,#f58220,#ffad42);color:#17243a;font-size:20px;font-weight:900
-}
-#fullMonthlyReport .mr-date-input-wrap .mr-calendar-btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
-#fullMonthlyReport .mr-date-range{align-items:flex-end}
-#fullMonthlyReport .mr-filter-field{min-width:150px}
-@media(max-width:900px){
- #fullMonthlyReport .mr-tools{align-items:stretch}
- #fullMonthlyReport .mr-filter-field{flex:1 1 170px}
-}
-@media print{
- #fullMonthlyReport .mr-calendar-btn{display:none!important}
-}
-</style>
-
-
-<style id="fozan-add-item-visual-only-v2845">
-/* Visual-only Add Item redesign. Existing HTML IDs, event handlers and JS functions are untouched. */
-#side-items{background:#f7f7f7!important}
-#side-items>.zoho-item-page{
- width:100%!important;height:100%!important;max-height:none!important;margin:0!important;
- border-radius:0!important;overflow:hidden!important;box-shadow:none!important;background:#f7f7f7!important;
- display:flex!important;flex-direction:column!important
-}
-#side-items .zoho-item-topbar{
- height:106px!important;min-height:106px!important;flex:0 0 106px!important;
- display:flex!important;align-items:center!important;justify-content:space-between!important;
- padding:0 28px 0 42px!important;gap:20px!important;position:relative!important;overflow:hidden!important;
- background:linear-gradient(105deg,#171a1e 0%,#25292e 74%,#171a1e 100%)!important;
- border-bottom:5px solid #f58220!important
-}
-#side-items .zoho-item-topbar:before{
- content:"Fozan\A Printing Press";white-space:pre;display:flex;align-items:center;
- width:265px;height:70px;padding-left:74px;box-sizing:border-box;
- background:linear-gradient(115deg,transparent 0 22px,#f58220 22px 55px,transparent 55px);
- color:#fff;font-size:24px;font-weight:900;font-style:italic;line-height:1.03;
- letter-spacing:-.8px;position:relative;z-index:2;flex:0 0 265px;
- text-shadow:0 1px 1px #000
-}
-#side-items .zoho-item-topbar:after{
- content:"";position:absolute;right:-35px;top:-105px;width:47%;height:178px;
- background:linear-gradient(150deg,transparent 15%,#f58220 16%,#ff9d25 65%,transparent 66%);
- border-radius:0 0 0 120px;opacity:.92;pointer-events:none
-}
-#side-items .zoho-item-topbar h2{
- position:relative;z-index:2;flex:1;margin:0!important;padding-left:25px!important;
- border-left:2px solid #fff;color:#fff!important;font-size:29px!important;
- font-weight:900!important;line-height:1.1!important;letter-spacing:-.6px
-}
-#side-items .zoho-item-topbar h2:before{content:"⬡";color:#f58220;font-size:38px;margin-right:15px;vertical-align:-3px}
-#side-items .zoho-item-topbar h2:after{
- content:"Create a New Item / Service";display:block;margin:4px 0 0 56px;
- color:#e6e8eb;font-size:15px;font-weight:500;letter-spacing:0
-}
-#side-items .zoho-item-window-controls{position:relative;z-index:3;display:flex;align-items:center;gap:8px;margin-left:8px}
-#side-items .zoho-item-window-btn{
- width:48px!important;height:44px!important;min-width:48px!important;padding:0!important;
- border:0!important;border-radius:9px!important;background:#30343a!important;color:#fff!important;
- font-size:27px!important;font-weight:800!important;line-height:1!important;
- box-shadow:none!important;display:grid!important;place-items:center!important
-}
-#side-items .zoho-item-window-btn.close{background:#dc3545!important}
-#side-items .zoho-item-scroll{flex:1!important;min-height:0!important;overflow:auto!important;padding:14px 20px 24px!important;background:#f7f7f7!important}
-#side-items .zoho-item-form{
- position:relative!important;display:grid!important;
- grid-template-columns:minmax(0,1fr) minmax(0,1fr) 300px!important;
- grid-template-areas:
- "type type type"
- "name unit art"
- "qty price art"
- "description description art"
- "tax status art"!important;
- gap:14px 22px!important;padding:76px 30px 18px!important;margin:0 0 12px!important;
- max-width:none!important;min-height:550px!important;box-sizing:border-box!important;
- border:1px solid #e9e9e9!important;border-radius:16px!important;
- background:linear-gradient(135deg,#fff 0%,#fff 77%,#fff5e9 100%)!important;
- box-shadow:0 3px 14px #1720330c!important;overflow:hidden!important
-}
-#side-items .zoho-item-form:before{
- content:"▣  Item Details";position:absolute;left:22px;top:14px;
- display:flex;align-items:center;height:50px;padding:0 28px;
- border-radius:10px 10px 0 0;background:linear-gradient(110deg,#f58220,#ff9d37);
- color:#fff;font-size:22px;font-weight:900;white-space:nowrap
-}
-#side-items .zoho-item-form:after{
- content:"";position:absolute;right:28px;bottom:5px;width:270px;height:210px;pointer-events:none;
- background:
- radial-gradient(circle at 77% 56%,#ef6c13 0 35px,transparent 36px),
- linear-gradient(30deg,transparent 0 37%,#f7b25e 37.5% 55%,transparent 55.5%),
- linear-gradient(150deg,transparent 0 35%,#f8c27f 35.5% 49%,transparent 49.5%),
- linear-gradient(30deg,transparent 0 52%,#f39a36 52.5% 70%,transparent 70.5%);
- opacity:.88
-}
-#side-items .zoho-item-save-row{
- position:absolute!important;right:28px!important;top:18px!important;z-index:4!important;
- display:flex!important;justify-content:flex-end!important;margin:0!important;max-width:none!important
-}
-#side-items .zoho-save-btn{
- min-width:185px!important;height:54px!important;padding:0 24px!important;
- border:0!important;border-radius:30px!important;background:linear-gradient(110deg,#f58220,#ef6b13)!important;
- color:#fff!important;font-size:18px!important;font-weight:900!important;
- box-shadow:0 4px 10px #f5822040!important
-}
-#side-items .zoho-item-type{
- grid-area:type!important;display:flex!important;align-items:center!important;gap:20px!important;
- flex-wrap:wrap!important;margin:0!important;padding:0 6px 2px!important;
- font-size:17px!important;position:relative!important;z-index:1
-}
-#side-items .zoho-item-type>label:first-child{flex:0 0 auto!important;margin:0 65px 0 0!important;font-size:17px!important;font-weight:800!important}
-#side-items .zoho-item-type label{display:inline-flex!important;align-items:center!important;gap:9px!important;color:#15191f!important;font-size:17px!important;font-weight:600!important}
-#side-items .zoho-item-type input{width:22px!important;height:22px!important;margin:0!important;accent-color:#f58220!important}
-#side-items .zoho-item-grid{display:contents!important}
-#side-items .zoho-item-grid .zoho-field:first-child{grid-area:name!important}
-#side-items .zoho-item-grid .zoho-field:last-child{grid-area:unit!important}
-#side-items .zoho-item-form>.zoho-item-qty{grid-area:qty!important}
-#side-items .zoho-item-divider{display:none!important}
-#side-items .zoho-item-form>.zoho-item-price{grid-area:price!important}
-#side-items .zoho-item-form>.zoho-item-description{grid-area:description!important}
-#side-items .zoho-item-form>.zoho-item-tax{grid-area:tax!important}
-#side-items .zoho-item-form>.zoho-field:not(.zoho-item-qty):not(.zoho-item-price):not(.zoho-item-description):not(.zoho-item-tax){grid-area:status!important}
-#side-items .zoho-field{
- position:relative!important;z-index:1!important;display:flex!important;flex-direction:column!important;
- gap:6px!important;margin:0!important;max-width:none!important;min-width:0!important;font-size:15px!important
-}
-#side-items .zoho-field>label{
- display:flex!important;align-items:center!important;margin:0 0 1px!important;
- color:#17191d!important;font-size:16px!important;font-weight:800!important
-}
-#side-items .zoho-field>label:before{content:"";display:inline-block;width:28px;flex:0 0 28px;margin-right:8px;color:#f58220;font-size:22px;font-weight:900;text-align:center}
-#side-items .zoho-item-grid .zoho-field:first-child>label:before{content:"◇"}
-#side-items .zoho-item-grid .zoho-field:last-child>label:before{content:"▱"}
-#side-items .zoho-item-qty>label:before{content:"▦"}
-#side-items .zoho-item-price>label:before{content:"▤"}
-#side-items .zoho-item-description>label:before{content:"▤"}
-#side-items .zoho-item-tax>label:before{content:"％"}
-#side-items .zoho-item-form>.zoho-field:not(.zoho-item-qty):not(.zoho-item-price):not(.zoho-item-description):not(.zoho-item-tax)>label:before{content:"◉"}
-#side-items .zoho-field input,#side-items .zoho-field select,#side-items .zoho-field textarea{
- width:100%!important;min-width:0!important;min-height:45px!important;box-sizing:border-box!important;
- padding:10px 13px!important;border:1px solid #bfc4ca!important;border-radius:10px!important;
- background:#fff!important;color:#17191d!important;font:15px Arial,sans-serif!important;
- box-shadow:inset 0 1px 2px #00000008!important
-}
-#side-items .zoho-field textarea{height:84px!important;resize:vertical!important}
-#side-items .zoho-price-input{display:flex!important;height:45px!important;border:1px solid #bfc4ca!important;border-radius:10px!important;overflow:hidden!important;background:#fff!important}
-#side-items .zoho-price-input span{display:flex!important;align-items:center!important;padding:0 16px!important;background:#f1f2f4!important;border-right:1px solid #d6d8dc!important;font-size:15px!important}
-#side-items .zoho-price-input input{height:43px!important;min-height:43px!important;border:0!important;border-radius:0!important}
-#side-items .zoho-item-list{
- padding:14px 5px 18px!important;margin:0!important;border:1px solid #e8e8e8!important;
- border-top:1px solid #e8e8e8!important;border-radius:15px!important;background:#fff!important;
- box-shadow:0 3px 12px #1720330b!important
-}
-#side-items .zoho-item-list h3{
- display:inline-flex!important;align-items:center!important;min-height:50px!important;
- padding:0 24px!important;margin:0 0 14px!important;border-radius:10px 10px 0 0!important;
- background:linear-gradient(110deg,#ed6e12,#ff9b32)!important;color:#fff!important;
- font-size:22px!important;font-weight:900!important
-}
-#side-items .zoho-item-list .invoice-register-tools{
- display:flex!important;align-items:center!important;justify-content:flex-end!important;
- gap:12px!important;max-width:none!important;margin:0 3px 14px!important
-}
-#side-items .zoho-item-list .invoice-register-tools input{
- flex:0 1 360px!important;width:360px!important;min-width:180px!important;height:44px!important;
- margin:0!important;padding:9px 14px!important;border:1px solid #c7cbd1!important;
- border-radius:10px!important;background:#fff!important;font-size:14px!important
-}
-#side-items .zoho-add-more{
- height:44px!important;padding:0 17px!important;border:1px solid #f58220!important;
- border-radius:25px!important;background:#fff!important;color:#b6530b!important;
- font-size:15px!important;font-weight:800!important;white-space:nowrap!important
-}
-#side-items #managedItemList{width:100%!important;overflow-x:auto!important}
-#side-items #managedItemList table{width:100%!important;min-width:1050px!important;margin:0!important;border-collapse:separate!important;border-spacing:0!important;font-size:14px!important}
-#side-items #managedItemList table th{padding:11px 10px!important;background:#ffe3c3!important;color:#171717!important;font-size:13px!important;font-weight:900!important;white-space:nowrap!important;border-bottom:1px solid #f3d0a9!important}
-#side-items #managedItemList table th:first-child{border-radius:8px 0 0 0!important}
-#side-items #managedItemList table th:last-child{border-radius:0 8px 0 0!important}
-#side-items #managedItemList table td{padding:10px!important;border-bottom:1px solid #e8e8e8!important;vertical-align:middle!important;color:#15191f!important}
-#side-items #managedItemList table tbody tr:nth-child(even){background:#fafafa!important}
-#side-items #managedItemList table td:nth-child(2){font-weight:900!important;white-space:nowrap!important}
-#side-items #managedItemList table td:nth-child(3){min-width:200px!important;max-width:350px!important;white-space:normal!important;overflow-wrap:anywhere!important;color:#394150!important;font-size:12px!important}
-#side-items #managedItemList table td:nth-child(6) strong{font-weight:900!important;color:#17212b!important;white-space:nowrap!important}
-#side-items #managedItemList table td button{min-height:36px!important;padding:6px 12px!important;border:0!important;border-radius:8px!important;font-weight:800!important}
-#side-items #managedItemList table td button.invoice-view-btn{background:#f58220!important;color:#fff!important}
-#side-items #managedItemList table td button.muted{background:#e8ebef!important;color:#394150!important}
-#side-items #managedItemList table td button.admin-row-delete{background:#dc3545!important;color:#fff!important}
-@media(max-width:900px){
- #side-items .zoho-item-form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"type type" "name unit" "qty price" "description description" "tax status"!important;min-height:0!important}
- #side-items .zoho-item-form:after{display:none!important}
-}
-@media(max-width:650px){
- #side-items .zoho-item-topbar{height:78px!important;min-height:78px!important;flex-basis:78px!important;padding:0 10px!important;gap:7px!important}
- #side-items .zoho-item-topbar:before{width:110px;flex-basis:110px;height:48px;padding-left:39px;font-size:12px;background:linear-gradient(115deg,transparent 0 12px,#f58220 12px 31px,transparent 31px)}
- #side-items .zoho-item-topbar h2{padding-left:8px!important;font-size:16px!important}
- #side-items .zoho-item-topbar h2:before{font-size:21px;margin-right:4px}
- #side-items .zoho-item-topbar h2:after{margin-left:29px;font-size:9px}
- #side-items .zoho-item-window-controls{gap:3px;margin-left:0}
- #side-items .zoho-item-window-btn{width:29px!important;height:29px!important;min-width:29px!important;font-size:17px!important}
- #side-items .zoho-item-scroll{padding:9px!important}
- #side-items .zoho-item-form{grid-template-columns:1fr!important;grid-template-areas:"type" "name" "unit" "qty" "price" "description" "tax" "status"!important;padding:72px 12px 14px!important;gap:12px!important;min-height:0!important}
- #side-items .zoho-item-form:before{left:12px;top:12px;height:42px;padding:0 15px;font-size:16px}
- #side-items .zoho-item-save-row{right:12px!important;top:12px!important}

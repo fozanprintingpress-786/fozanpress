@@ -1,392 +1,3 @@
-/* V2.8.51: visual-only action sizing and guaranteed unpaid blink */
-#salesLedger .daily-sale-status.unpaid{
-  color:#c62828!important;
-  background:#fff0f0!important;
-  border:1px solid #ef9a9a!important;
-  animation:fozanUnpaidPulseV2851 .8s steps(2,end) infinite!important;
-  opacity:1;
-}
-@keyframes fozanUnpaidPulseV2851{
-  0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(198,40,40,0)}
-  50%{opacity:.28;box-shadow:0 0 0 4px rgba(198,40,40,.24)}
-}
-#salesLedger .daily-sale-row-actions{
-  display:flex!important;align-items:center!important;gap:5px!important;
-  flex-wrap:nowrap!important;white-space:nowrap!important
-}
-#salesLedger .daily-sale-row-actions button{
-  box-sizing:border-box!important;
-  width:70px!important;min-width:70px!important;max-width:70px!important;
-  height:32px!important;min-height:32px!important;max-height:32px!important;
-  padding:0 4px!important;margin:0!important;
-  display:inline-flex!important;align-items:center!important;justify-content:center!important;
-  line-height:1!important;font-size:10px!important;white-space:nowrap!important;
-  flex:0 0 70px!important
-}
-#salesLedger .daily-sale-row-actions button:last-child{
-  width:70px!important;min-width:70px!important;max-width:70px!important
-}
-</style>
-
-
-
-
-
-<style id="fozan-payment-status-left-align-v2853">
-/* Align the payment status badge to the left edge of its customer/invoice cell.
-   Action buttons are deliberately left untouched and retain their previous layout. */
-#salesLedger .daily-sale-status-wrap{
-  display:block!important;
-  width:100%!important;
-  margin:6px 0 0!important;
-  padding:0!important;
-  text-align:left!important;
-}
-#salesLedger .daily-sale-status{
-  margin:0!important;
-  float:none!important;
-  vertical-align:top!important;
-}
-</style>
-
-
-
-<style id="fozan-balance-received-badge-align-v2854">
-/* Balance-received badge now sits under the customer payment status at the same left edge. */
-#salesLedger .balance-received-wrap{
- display:block!important;width:100%!important;margin:6px 0 0!important;
- padding:0!important;text-align:left!important
-}
-#salesLedger .balance-received-wrap .balance-received-badge{
- display:inline-flex!important;align-items:center!important;margin:0!important;
- float:none!important;vertical-align:top!important
-}
-</style>
-
-
-<style id="fozan-payroll-true-center-no-horizontal-scroll-v2892">
-/* V2.8.105: full-viewport overlay guarantees true screen centering */
-#side-expenses.side-view.active{
-  position:fixed!important;
-  inset:0!important;
-  left:0!important;top:0!important;right:0!important;bottom:0!important;
-  width:100vw!important;height:100vh!important;
-  max-width:none!important;max-height:none!important;min-height:0!important;
-  margin:0!important;padding:0!important;
-  transform:none!important;
-  display:flex!important;align-items:center!important;justify-content:center!important;
-  overflow:hidden!important;
-  z-index:10050!important;
-  background:rgba(13,23,38,.66)!important;
-  box-sizing:border-box!important;
-}
-#side-expenses.side-view.active>.payroll-panel{
-  position:relative!important;
-  inset:auto!important;left:auto!important;top:auto!important;
-  transform:none!important;
-  width:min(1450px,calc(100vw - 36px))!important;
-  max-width:1450px!important;
-  height:min(92vh,950px)!important;
-  max-height:92vh!important;min-height:0!important;
-  margin:0!important;padding:10px!important;
-  display:flex!important;flex-direction:column!important;
-  overflow:hidden!important;
-  box-sizing:border-box!important;
-  border-radius:16px!important;
-}
-#side-expenses .expenses-window-head,
-#side-expenses .expense-workspace-tabs{flex:0 0 auto!important}
-#side-expenses #staffSalarySection,
-#side-expenses #generalExpenseSection{
-  flex:1 1 auto!important;min-height:0!important;overflow:hidden!important;
-}
-#side-expenses .fpd-new-layout{
-  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
-  grid-template-columns:190px minmax(0,1fr)!important;
-  gap:10px!important;align-items:stretch!important;
-}
-#side-expenses .fpd-new-sidebar{
-  width:auto!important;min-width:0!important;max-width:100%!important;
-  height:100%!important;min-height:0!important;position:relative!important;top:auto!important;
-}
-#side-expenses .fpd-new-main{
-  width:100%!important;min-width:0!important;max-width:100%!important;
-  height:100%!important;min-height:0!important;
-  overflow-y:auto!important;overflow-x:hidden!important;
-  padding:0 3px 10px 0!important;
-}
-#side-expenses .payroll-table-wrap{
-  width:100%!important;max-width:100%!important;
-  overflow-x:hidden!important;overflow-y:auto!important;
-}
-#side-expenses .payroll-table{
-  width:100%!important;min-width:0!important;max-width:100%!important;
-  table-layout:fixed!important;border-collapse:collapse!important;
-}
-#side-expenses .payroll-table th,
-#side-expenses .payroll-table td{
-  min-width:0!important;max-width:none!important;
-  padding:6px 4px!important;
-  white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important;
-  font-size:10px!important;line-height:1.25!important;
-}
-#side-expenses .payroll-table th{font-size:9px!important}
-#side-expenses .payroll-actions{gap:3px!important;flex-wrap:wrap!important}
-#side-expenses .payroll-actions button{
-  min-width:0!important;padding:4px 5px!important;font-size:9px!important;
-}
-#side-expenses .payroll-column-chip{white-space:normal!important}
-#side-expenses .fpd-new-main,
-#side-expenses .payroll-table-wrap{scrollbar-gutter:stable}
-@media(max-width:900px){
-  #side-expenses.side-view.active>.payroll-panel{
-    width:calc(100vw - 20px)!important;height:95vh!important;max-height:95vh!important;
-  }
-  #side-expenses .fpd-new-layout{grid-template-columns:155px minmax(0,1fr)!important}
-  #side-expenses .fpd-new-link{font-size:10px!important;padding:8px 6px!important}
-}
-@media(max-width:650px){
-  #side-expenses.side-view.active>.payroll-panel{
-    width:calc(100vw - 12px)!important;height:97vh!important;max-height:97vh!important;
-    padding:6px!important;
-  }
-  #side-expenses .fpd-new-layout{grid-template-columns:1fr!important}
-  #side-expenses .fpd-new-sidebar{height:auto!important;min-height:0!important}
-  #side-expenses .fpd-new-main{height:auto!important;overflow-y:auto!important}
-  #side-expenses .payroll-table th,#side-expenses .payroll-table td{font-size:8px!important;padding:4px 2px!important}
-}
-</style>
-
-
-<style id="fozan-saved-employees-sidebar-v2893">
-#side-expenses .fpd-new-sidebar{min-height:0!important}
-#side-expenses .fpd-saved-employees{
-  display:flex;flex-direction:column;min-height:90px;max-height:36%;
-  margin:10px 9px 8px;padding:9px 7px 7px;
-  border:1px solid #465260;border-radius:10px;
-  background:rgba(255,255,255,.045);overflow:hidden;
-}
-#side-expenses .fpd-saved-employees-head{
-  display:flex;align-items:center;justify-content:space-between;gap:6px;
-  padding:0 3px 8px;color:#fff;font-size:11px;font-weight:850;
-  border-bottom:1px solid #465260;
-}
-#side-expenses .fpd-saved-employees-head span{
-  display:grid;place-items:center;min-width:21px;height:21px;padding:0 5px;
-  border-radius:12px;background:#f58220;color:#fff;font-size:10px;
-}
-#side-expenses .fpd-saved-employees-list{
-  min-height:0;overflow-y:auto;overflow-x:hidden;padding-top:5px;
-}
-#side-expenses .fpd-saved-employee{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;
-  align-items:center;padding:6px 4px;border-bottom:1px solid #ffffff12;
-}
-#side-expenses .fpd-saved-employee:last-child{border-bottom:0}
-#side-expenses .fpd-saved-employee-main{
-  min-width:0;display:block;width:100%;padding:3px 4px;text-align:left;
-  color:#f4f7fa;background:transparent;border:0;border-radius:5px;cursor:pointer;
-}
-#side-expenses .fpd-saved-employee-main strong{
-  display:block;font-size:10px;font-weight:800;overflow-wrap:anywhere;line-height:1.25;
-}
-#side-expenses .fpd-saved-employee-main small{
-  display:block;margin-top:3px;color:#aeb9c7;font-size:9px;line-height:1.2;
-}
-#side-expenses .fpd-saved-employee-actions{display:flex;gap:3px}
-#side-expenses .fpd-saved-employee-actions button{
-  min-width:24px;height:24px;padding:2px 5px;border:1px solid #647386;
-  border-radius:5px;background:#2d3b4c;color:#fff;font-size:9px;font-weight:800;cursor:pointer;
-}
-#side-expenses .fpd-saved-employee-actions button:hover{background:#f58220;border-color:#f58220}
-#side-expenses .fpd-saved-employee-actions button.remove:hover{background:#d93636;border-color:#d93636}
-#side-expenses .fpd-saved-empty{padding:12px 5px;color:#aeb9c7;text-align:center;font-size:10px;line-height:1.4}
-#side-expenses .fpd-new-footer{margin-top:auto!important;flex:0 0 auto}
-@media(max-height:700px){#side-expenses .fpd-saved-employees{max-height:27%;min-height:65px}}
-</style>
-
-
-<style id="fozan-saved-employees-on-staff-tab-only-v2894">
-/* V2.8.105: Saved Employees is visible only while Staff / Employees is the active tab.
-   Uses the existing active class set by fpdNewGo(); no JavaScript functions changed. */
-#side-expenses .fpd-saved-employees{display:none!important}
-#side-expenses .fpd-new-sidebar:has(.fpd-new-sublink.active[onclick*="fpdNewStaff"]) .fpd-saved-employees{
-  display:flex!important;
-}
-</style>
-
-
-<style id="fozan-saved-employees-nested-under-staff-v2895">
-/* V2.8.105: list lives directly beneath Staff / Employees; never in sidebar footer area. */
-#side-expenses .fpd-new-subnav .fpd-saved-employees{
-  display:none!important;
-  flex-direction:column!important;
-  width:auto!important;
-  min-width:0!important;
-  max-height:210px!important;
-  min-height:0!important;
-  margin:2px 0 8px 0!important;
-  padding:7px 5px!important;
-  border:1px solid #465260!important;
-  border-radius:8px!important;
-  background:rgba(255,255,255,.055)!important;
-  overflow:hidden!important;
-}
-#side-expenses .fpd-new-subnav .fpd-new-sublink.active + .fpd-saved-employees{
-  display:flex!important;
-}
-#side-expenses .fpd-new-subnav .fpd-saved-employees-head{
-  padding:0 2px 6px!important;
-  font-size:10px!important;
-}
-#side-expenses .fpd-new-subnav .fpd-saved-employees-list{
-  max-height:155px!important;
-  overflow-y:auto!important;
-  overflow-x:hidden!important;
-}
-#side-expenses .fpd-new-subnav .fpd-saved-employee{
-  grid-template-columns:minmax(0,1fr) auto!important;
-  padding:5px 1px!important;
-}
-#side-expenses .fpd-new-subnav .fpd-saved-employee-main strong{font-size:9px!important}
-#side-expenses .fpd-new-subnav .fpd-saved-employee-main small{font-size:8px!important}
-#side-expenses .fpd-new-subnav .fpd-saved-employee-actions button{
-  min-width:22px!important;height:22px!important;font-size:8px!important;
-}
-#side-expenses .fpd-new-sidebar>.fpd-saved-employees{display:none!important}
-</style>
-
-
-<style id="fozan-saved-employees-modal-window-v2896">
-#side-expenses .fpd-saved-modal{
-  display:none;position:fixed;inset:0;z-index:100500;
-  align-items:center;justify-content:center;padding:22px;
-  background:rgba(8,15,25,.68);backdrop-filter:blur(3px);
-}
-#side-expenses .fpd-saved-modal.open{display:flex}
-#side-expenses .fpd-saved-modal-card{
-  width:min(560px,calc(100vw - 36px));max-height:min(78vh,680px);
-  display:flex;flex-direction:column;overflow:hidden;
-  background:#fff;border:1px solid #e1e6ed;border-top:4px solid #f58220;
-  border-radius:15px;box-shadow:0 24px 80px #0005;
-}
-#side-expenses .fpd-saved-modal-title{
-  display:flex;align-items:center;gap:12px;padding:16px 18px;
-  color:#fff;background:linear-gradient(110deg,#172333,#2b3d54);
-}
-#side-expenses .fpd-saved-modal-title>div{flex:1;min-width:0}
-#side-expenses .fpd-saved-modal-title strong{display:block;font-size:17px;font-weight:850}
-#side-expenses .fpd-saved-modal-title small{display:block;margin-top:3px;color:#c7d0dc;font-size:11px}
-#side-expenses .fpd-saved-modal-title>span{
-  display:grid;place-items:center;min-width:29px;height:29px;padding:0 7px;
-  border-radius:20px;background:#f58220;color:#fff;font-weight:800;
-}
-#side-expenses .fpd-saved-modal-close{
-  width:34px;height:34px;border:0;border-radius:8px;background:#e34242;
-  color:#fff;font-size:24px;line-height:1;cursor:pointer;
-}
-#side-expenses .fpd-saved-modal .fpd-saved-employees-list{
-  padding:9px 14px 14px;overflow:auto;min-height:90px;
-}
-#side-expenses .fpd-saved-modal .fpd-saved-employee{
-  grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:11px 7px;
-  border-bottom:1px solid #e8edf2;
-}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-main{color:#1e293b}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-main strong{font-size:13px}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-main small{font-size:11px;color:#64748b}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-actions button{
-  min-width:46px;height:30px;border:1px solid #d7dee8;border-radius:7px;
-  background:#f4f6f9;color:#243246;font-size:11px;font-weight:800;cursor:pointer;
-}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-actions button.remove{
-  min-width:30px;background:#d83b3b;color:#fff;border-color:#d83b3b;
-}
-#side-expenses .fpd-saved-modal .fpd-saved-empty{
-  padding:30px 12px;color:#64748b;text-align:center;font-size:13px;
-}
-@media(max-width:520px){#side-expenses .fpd-saved-modal{padding:10px}#side-expenses .fpd-saved-modal-card{width:100%;max-height:85vh}}
-</style>
-
-
-<style id="fozan-saved-employees-large-with-salary-v2897">
-/* Larger, easier-to-read employee manager window */
-#side-expenses .fpd-saved-modal{padding:18px!important}
-#side-expenses .fpd-saved-modal-card{
-  width:min(900px,calc(100vw - 48px))!important;
-  max-height:min(88vh,900px)!important;
-  min-height:min(440px,78vh)!important;
-  border-radius:18px!important;
-}
-#side-expenses .fpd-saved-modal-title{padding:20px 24px!important}
-#side-expenses .fpd-saved-modal-title strong{font-size:21px!important}
-#side-expenses .fpd-saved-modal-title small{font-size:12px!important}
-#side-expenses .fpd-saved-modal .fpd-saved-employees-list{padding:14px 22px 20px!important}
-#side-expenses .fpd-saved-modal .fpd-saved-employee{
-  grid-template-columns:minmax(0,1fr) auto!important;
-  gap:18px!important;padding:15px 12px!important;
-}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-info{min-width:0;display:flex;flex-direction:column;gap:5px}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-main{color:#1e293b}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-info>strong{font-size:15px;font-weight:850;overflow-wrap:anywhere}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-info>small{font-size:12px;color:#64748b}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-salary{
-  display:inline-flex;align-self:flex-start;margin-top:3px;padding:5px 10px;
-  border-radius:7px;background:#fff2e5;color:#a94d00;font-size:13px;font-weight:850;
-}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-actions{align-items:center;gap:8px}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-actions button{
-  min-width:62px!important;height:38px!important;font-size:12px!important;
-}
-#side-expenses .fpd-saved-modal .fpd-saved-employee-actions button.remove{min-width:38px!important}
-@media(max-width:600px){
-  #side-expenses .fpd-saved-modal{padding:8px!important}
-  #side-expenses .fpd-saved-modal-card{width:calc(100vw - 16px)!important;max-height:92vh!important;min-height:60vh!important}
-  #side-expenses .fpd-saved-modal .fpd-saved-employee{gap:8px!important;padding:11px 4px!important}
-  #side-expenses .fpd-saved-modal .fpd-saved-employee-actions button{min-width:48px!important}
-}
-</style>
-
-
-<style id="fozan-staff-form-moved-into-staff-window-v2898">
-#side-expenses .fpd-saved-modal-card{
-  width:min(1080px,calc(100vw - 44px))!important;
-  max-height:92vh!important;min-height:min(650px,86vh)!important;
-}
-#side-expenses .fpd-saved-modal-title{flex:0 0 auto!important}
-#side-expenses .fpd-staff-modal-content{
-  display:flex;flex-direction:column;gap:14px;
-  min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px 22px 20px;
-}
-#side-expenses .fpd-staff-modal-form{
-  padding:14px 16px 12px;background:#f7f9fc;border:1px solid #e1e7ef;
-  border-radius:12px;flex:0 0 auto;
-}
-#side-expenses .fpd-staff-modal-form #fpdNewStaffFormTitle{
-  margin:0 0 12px!important;padding:0 0 9px!important;
-}
-#side-expenses .fpd-staff-modal-form .payroll-form-grid{
-  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
-  gap:10px 12px!important;
-}
-#side-expenses .fpd-staff-modal-form .payroll-form-grid label{
-  min-width:0!important;font-size:11px!important;font-weight:750!important;
-}
-#side-expenses .fpd-staff-modal-form input,
-#side-expenses .fpd-staff-modal-form select{
-  width:100%!important;min-width:0!important;box-sizing:border-box!important;
-  min-height:38px!important;padding:8px 10px!important;font-size:12px!important;
-}
-#side-expenses .fpd-staff-modal-form>div[style*="display:flex"]{
-  margin:12px 0 8px!important;gap:8px!important;
-}
-#side-expenses .fpd-staff-modal-form button{
-  min-height:36px!important;padding:8px 14px!important;font-size:12px!important;
-}
-#side-expenses .fpd-staff-modal-form .payroll-note{
-  margin:8px 0 0!important;font-size:10px!important;line-height:1.45!important;
-}
-#side-expenses .fpd-saved-modal-list-heading{
   font-size:14px;font-weight:850;color:#243247;padding:0 2px 8px;
   border-bottom:2px solid #f58220;flex:0 0 auto;
 }
@@ -998,3 +609,392 @@ function fpSettingsToggleMinimize(){
 }
 function fpSettingsToggleMaximize(){
   const panel=document.querySelector('#side-settings .fp-settings-panel');
+  if(!panel)return;
+  const maximized=panel.classList.toggle('fp-settings-maximized');
+  const button=document.getElementById('fpSettingsMaximizeBtn');
+  if(button){button.textContent=maximized?'❐':'□';button.title=maximized?'Restore':'Maximize';button.setAttribute('aria-label',maximized?'Restore Settings':'Maximize Settings');}
+}
+function fpSettingsClose(){
+  const panel=document.querySelector('#side-settings .fp-settings-panel');
+  if(panel)panel.classList.remove('fp-settings-minimized','fp-settings-maximized');
+  const min=document.getElementById('fpSettingsMinimizeBtn');
+  const max=document.getElementById('fpSettingsMaximizeBtn');
+  if(min){min.textContent='−';min.title='Minimize';}
+  if(max){max.textContent='□';max.title='Maximize';}
+  if(typeof fpGoDashboard==='function')fpGoDashboard();
+  else if(typeof showSidePanel==='function')showSidePanel('');
+}
+</script>
+
+
+<!-- V2.8.225: Floating page navigation. Isolated UI-only code; existing app data and business functions are untouched. -->
+<style id="fp-screen-scroll-controls-v225-style">
+#fp-screen-scroll-navigator-v225{
+  position:fixed!important;right:10px!important;top:50%!important;transform:translateY(-50%)!important;
+  z-index:9997!important;display:flex!important;flex-direction:column!important;gap:5px!important;
+  padding:5px!important;border:1px solid rgba(255,255,255,.22)!important;border-radius:13px!important;
+  background:rgba(19,31,46,.88)!important;box-shadow:0 5px 18px rgba(0,0,0,.22)!important;
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+#fp-screen-scroll-navigator-v225 button{
+  width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:9px!important;
+  display:grid!important;place-items:center!important;background:linear-gradient(145deg,#ff9b24,#ed7100)!important;
+  color:#fff!important;font-family:Arial,sans-serif!important;font-size:25px!important;font-weight:800!important;
+  line-height:1!important;cursor:pointer!important;touch-action:none!important;user-select:none!important;
+  -webkit-user-select:none!important;box-shadow:0 2px 6px rgba(0,0,0,.16)!important;
+  transition:filter .15s ease,transform .15s ease!important;
+}
+#fp-screen-scroll-navigator-v225 button:hover{filter:brightness(1.08)!important;transform:scale(1.04)!important}
+#fp-screen-scroll-navigator-v225 button:active{filter:brightness(.92)!important;transform:scale(.96)!important}
+#fp-screen-scroll-navigator-v225 button:focus-visible{outline:2px solid #fff!important;outline-offset:2px!important}
+@media(max-width:700px){#fp-screen-scroll-navigator-v225{right:5px!important;padding:4px!important}#fp-screen-scroll-navigator-v225 button{width:33px!important;height:33px!important;min-width:33px!important;min-height:33px!important;font-size:23px!important}}
+@media print{#fp-screen-scroll-navigator-v225{display:none!important}}
+</style>
+<script id="fp-screen-scroll-controls-v225">
+(function(){
+  'use strict';
+  if(document.getElementById('fp-screen-scroll-navigator-v225')) return;
+  if(!document.body) return;
+
+  var dock=document.createElement('div');
+  dock.id='fp-screen-scroll-navigator-v225';
+  dock.setAttribute('role','group');
+  dock.setAttribute('aria-label','Screen scroll controls');
+  dock.innerHTML=
+    '<button type="button" data-fp-scroll-direction="-1" aria-label="Go to top; hold to scroll upward" title="Click: go to top | Hold: scroll upward">↑</button>'+
+    '<button type="button" data-fp-scroll-direction="1" aria-label="Go to bottom; hold to scroll downward" title="Click: go to bottom | Hold: scroll downward">↓</button>';
+  document.body.appendChild(dock);
+
+  function goToEdge(direction){
+    var root=document.scrollingElement||document.documentElement||document.body;
+    var target=direction<0?0:Math.max(0,root.scrollHeight-window.innerHeight);
+    window.scrollTo({top:target,behavior:'smooth'});
+  }
+
+  dock.querySelectorAll('button[data-fp-scroll-direction]').forEach(function(button){
+    var direction=Number(button.getAttribute('data-fp-scroll-direction'));
+    var holdTimer=null,animationFrame=0,lastFrame=0,isPointerActive=false,isHolding=false,suppressClick=false;
+
+    function stopContinuousScroll(){
+      if(holdTimer){clearTimeout(holdTimer);holdTimer=null;}
+      if(animationFrame){cancelAnimationFrame(animationFrame);animationFrame=0;}
+      lastFrame=0;
+    }
+    function scrollFrame(timestamp){
+      if(!isPointerActive||!isHolding) return;
+      if(!lastFrame) lastFrame=timestamp;
+      var elapsed=Math.min(40,timestamp-lastFrame);
+      lastFrame=timestamp;
+      window.scrollBy(0,direction*elapsed*1.05);
+      animationFrame=requestAnimationFrame(scrollFrame);
+    }
+    function finishPointer(cancelled){
+      if(!isPointerActive) return;
+      isPointerActive=false;
+      stopContinuousScroll();
+      if(!cancelled&&!isHolding) goToEdge(direction);
+      suppressClick=true;
+      isHolding=false;
+    }
+
+    button.addEventListener('pointerdown',function(event){
+      if(event.pointerType==='mouse'&&event.button!==0) return;
+      event.preventDefault();
+      isPointerActive=true;
+      isHolding=false;
+      suppressClick=false;
+      try{button.setPointerCapture(event.pointerId);}catch(error){}
+      holdTimer=setTimeout(function(){
+        if(!isPointerActive) return;
+        isHolding=true;
+        lastFrame=0;
+        animationFrame=requestAnimationFrame(scrollFrame);
+      },240);
+    });
+    button.addEventListener('pointerup',function(){finishPointer(false);});
+    button.addEventListener('pointercancel',function(){finishPointer(true);});
+    button.addEventListener('lostpointercapture',function(){if(isPointerActive)finishPointer(true);});
+    button.addEventListener('click',function(event){
+      if(suppressClick){suppressClick=false;event.preventDefault();event.stopPropagation();return;}
+      goToEdge(direction);
+    });
+  });
+})();
+</script>
+
+
+<!-- V2.8.238: Add Customer screen now uses the approved side-by-side form and saved-customer register. -->
+
+<!-- V2.8.238: FINAL FIX — Customer Details and Saved Customers are true sibling grid panels on desktop. -->
+<style id="fozan-customer-true-side-by-side-v237">
+/* The Customer form, footer and Saved Customers register are direct children of .zoho-customer-scroll.
+   Earlier legacy styles later reset that scroll wrapper to a column flexbox. This final scoped rule
+   deliberately overrides those later declarations without changing form markup or business handlers. */
+@media (min-width: 761px){
+  #side-customers.customer-fullscreen-view.active{
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    padding:18px!important;overflow:hidden!important;
+  }
+  #side-customers.customer-fullscreen-view.active>.zoho-customer-page{
+    display:flex!important;flex-direction:column!important;
+    width:min(1450px,calc(100vw - 36px))!important;max-width:1450px!important;
+    height:min(920px,calc(100vh - 36px))!important;max-height:calc(100vh - 36px)!important;
+    min-height:0!important;margin:0 auto!important;overflow:hidden!important;
+    box-sizing:border-box!important;
+  }
+  #side-customers .zoho-customer-topbar{
+    flex:0 0 82px!important;height:82px!important;min-height:82px!important;
+  }
+  #side-customers .zoho-customer-scroll{
+    display:grid!important;flex:1 1 0!important;flex-direction:initial!important;
+    grid-template-columns:minmax(0,1.12fr) minmax(0,.94fr)!important;
+    grid-template-rows:minmax(0,1fr) auto!important;
+    grid-auto-flow:row!important;align-items:stretch!important;align-content:stretch!important;
+    gap:12px!important;width:100%!important;min-width:0!important;min-height:0!important;
+    height:auto!important;max-height:none!important;padding:14px 16px 16px!important;
+    overflow:hidden!important;box-sizing:border-box!important;
+  }
+  #side-customers .zoho-customer-main{
+    grid-column:1!important;grid-row:1!important;align-self:stretch!important;
+    display:block!important;width:100%!important;max-width:none!important;height:100%!important;
+    min-width:0!important;min-height:0!important;max-height:none!important;
+    margin:0!important;padding:68px 20px 18px!important;overflow-y:auto!important;overflow-x:hidden!important;
+    box-sizing:border-box!important;flex:none!important;
+  }
+  #side-customers .zoho-customer-main:after{right:10px!important;bottom:0!important;opacity:.35!important}
+  #side-customers .zoho-customer-footer{
+    grid-column:1!important;grid-row:2!important;align-self:stretch!important;
+    display:flex!important;flex:initial!important;width:100%!important;min-width:0!important;
+    min-height:66px!important;height:auto!important;margin:0!important;padding:11px 18px!important;
+    box-sizing:border-box!important;border:1px solid #e7e8eb!important;border-radius:12px!important;
+    background:#fff!important;position:relative!important;
+  }
+  #side-customers .zoho-customer-list-area{
+    grid-column:2!important;grid-row:1 / span 2!important;align-self:stretch!important;
+    display:flex!important;flex:initial!important;flex-direction:column!important;
+    width:100%!important;max-width:none!important;height:100%!important;min-width:0!important;min-height:0!important;
+    margin:0!important;padding:14px!important;overflow:hidden!important;box-sizing:border-box!important;
+    border:1px solid #e6e8ec!important;border-radius:16px!important;background:#fff!important;
+    box-shadow:0 3px 12px #1522380d!important;position:relative!important;
+  }
+  #side-customers .zoho-customer-list-area>.invoice-register-tools{
+    position:absolute!important;top:12px!important;right:12px!important;z-index:5!important;
+    display:flex!important;align-items:center!important;justify-content:flex-end!important;
+    width:auto!important;margin:0!important;padding:0!important;
+  }
+  #side-customers .customer-privacy-toggle{
+    min-height:36px!important;height:36px!important;padding:0 12px!important;
+    border:1px solid #f58220!important;border-radius:9px!important;
+    background:#fff!important;color:#b6530b!important;font-size:12px!important;font-weight:800!important;
+    white-space:nowrap!important;
+  }
+  #side-customers #savedCustomersPrivate:not(.daily-private-hidden){
+    display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+    width:100%!important;min-width:0!important;min-height:0!important;height:100%!important;
+    margin:0!important;padding:0!important;overflow:hidden!important;box-sizing:border-box!important;
+  }
+  #side-customers #savedCustomersPrivate h3{
+    display:flex!important;align-items:center!important;flex:0 0 42px!important;
+    width:max-content!important;max-width:calc(100% - 125px)!important;min-height:42px!important;
+    margin:0 0 10px!important;padding:0 15px!important;border-radius:9px 9px 0 0!important;
+    background:linear-gradient(110deg,#ed6e12,#ff9b32)!important;color:#fff!important;
+    font-size:16px!important;font-weight:900!important;box-sizing:border-box!important;
+  }
+  #side-customers #manageCustomerSearch{
+    display:block!important;flex:0 0 40px!important;width:100%!important;min-width:0!important;
+    height:40px!important;min-height:40px!important;margin:0 0 9px!important;padding:7px 12px!important;
+    border:1px solid #c7cbd2!important;border-radius:9px!important;background:#fff!important;
+    color:#202733!important;font-size:13px!important;box-sizing:border-box!important;
+  }
+  #side-customers #managedCustomerList{
+    display:block!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;
+    min-height:0!important;max-height:none!important;overflow:auto!important;overscroll-behavior:contain!important;
+    border:1px solid #e7e9ed!important;border-radius:9px!important;background:#fff!important;
+  }
+  #side-customers #managedCustomerList>div{width:100%!important;min-width:0!important;overflow:visible!important}
+  #side-customers #managedCustomerList table.admin-data-table{
+    width:100%!important;min-width:0!important;table-layout:fixed!important;
+    border-collapse:separate!important;border-spacing:0!important;font-size:11px!important;
+  }
+  #side-customers #managedCustomerList table th,
+  #side-customers #managedCustomerList table td{
+    padding:8px 6px!important;white-space:normal!important;overflow-wrap:anywhere!important;
+    font-size:11px!important;vertical-align:middle!important;
+  }
+  #side-customers #managedCustomerList table th{background:#ffe6ca!important;color:#20202a!important}
+  #side-customers #managedCustomerList table th:nth-child(1),
+  #side-customers #managedCustomerList table td:nth-child(1){width:6%!important;text-align:center!important}
+  #side-customers #managedCustomerList table th:nth-child(2),
+  #side-customers #managedCustomerList table td:nth-child(2){width:27%!important}
+  #side-customers #managedCustomerList table th:nth-child(3),
+  #side-customers #managedCustomerList table td:nth-child(3){width:21%!important}
+  #side-customers #managedCustomerList table th:nth-child(4),
+  #side-customers #managedCustomerList table td:nth-child(4){width:21%!important}
+  #side-customers #managedCustomerList table th:nth-child(5),
+  #side-customers #managedCustomerList table td:nth-child(5){width:25%!important}
+  #side-customers #managedCustomerList table td button{
+    min-width:0!important;min-height:27px!important;padding:4px 6px!important;margin:1px!important;
+    border:1px solid #f58220!important;border-radius:6px!important;background:#f4f5f7!important;
+    color:#273244!important;font-size:10px!important;font-weight:800!important;
+  }
+  #side-customers .managed-customer-list-footer{
+    display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;
+    flex-wrap:wrap!important;gap:7px!important;padding:9px 2px 0!important;color:#202733!important;font-size:11px!important;
+  }
+  #side-customers #managedCustomerTotal{font-weight:800!important;white-space:nowrap!important}
+}
+@media (max-width:760px){
+  #side-customers.customer-fullscreen-view.active{padding:7px!important;overflow:auto!important}
+  #side-customers.customer-fullscreen-view.active>.zoho-customer-page{
+    width:calc(100vw - 14px)!important;height:calc(100vh - 14px)!important;max-height:calc(100vh - 14px)!important;
+  }
+  #side-customers .zoho-customer-scroll{
+    display:grid!important;flex:1 1 auto!important;flex-direction:initial!important;
+    grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto minmax(340px,48vh)!important;
+    gap:10px!important;min-width:0!important;min-height:0!important;overflow:auto!important;padding:9px!important;
+  }
+  #side-customers .zoho-customer-main{grid-column:1!important;grid-row:1!important;width:100%!important;height:auto!important;min-height:0!important;overflow:visible!important;padding:66px 13px 16px!important}
+  #side-customers .zoho-customer-footer{grid-column:1!important;grid-row:2!important;width:100%!important;margin:0!important;padding:10px!important}
+  #side-customers .zoho-customer-list-area{grid-column:1!important;grid-row:3!important;width:100%!important;min-height:340px!important;overflow:hidden!important;padding:10px!important}
+  #side-customers #savedCustomersPrivate:not(.daily-private-hidden){min-height:0!important}
+  #side-customers .zoho-customer-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+  #side-customers .zoho-inline-inputs{flex-wrap:wrap!important}
+}
+</style>
+
+<style id="fozan-quotation-window-design-v238">
+/* V2.8.238 — Saved Quotes UI restyle only. All quotation workflow handlers remain unchanged. */
+#side-quotes.side-view.active{
+  padding:18px!important;
+  background:rgba(12,20,32,.68)!important;
+  backdrop-filter:blur(4px)!important;
+}
+#side-quotes.side-view.active > aside.invoice-register-panel{
+  width:min(1320px,calc(100vw - 40px))!important;
+  max-width:1320px!important;
+  height:min(880px,calc(100vh - 40px))!important;
+  max-height:calc(100vh - 40px)!important;
+  min-height:520px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+  padding:12px!important;
+  border:1px solid #d5dce5!important;
+  border-top:5px solid #f58220!important;
+  border-radius:18px!important;
+  background:#f5f6f8!important;
+  box-shadow:0 24px 70px #0005!important;
+}
+#side-quotes .quote-window-head{
+  flex:0 0 auto!important;
+  min-height:116px!important;
+  padding:14px 20px!important;
+  margin:0 0 12px!important;
+  border:0!important;
+  border-radius:12px!important;
+  border-bottom:4px solid #f58220!important;
+  background-color:#111827!important;
+  background-image:linear-gradient(90deg,rgba(17,24,39,.02) 0%,rgba(17,24,39,.02) 46%,rgba(17,24,39,.04) 100%),url(data:image/jpeg;base64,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)!important;
+  background-repeat:no-repeat!important;
+  background-position:right center!important;
+  background-size:auto 116px!important;
+  box-shadow:0 6px 18px #11182720!important;
+}
+#side-quotes .quote-window-head .dues-heading-copy{
+  display:flex!important;align-items:center!important;gap:16px!important;min-width:0!important;
+}
+#side-quotes .quote-window-head .dues-heading-icon{
+  display:grid!important;place-items:center!important;
+  width:64px!important;height:64px!important;flex:0 0 64px!important;
+  border-radius:14px!important;background:linear-gradient(135deg,#ff9b38,#e9670e)!important;
+  color:#fff!important;font-size:36px!important;
+  border:1px solid #ffbf7f!important;box-shadow:0 6px 15px #f5822040!important;
+}
+#side-quotes .quote-window-title{display:flex!important;flex-direction:column!important;gap:5px!important;min-width:0!important}
+#side-quotes .quote-window-head h2{margin:0!important;color:#fff!important;font-size:27px!important;font-weight:850!important;letter-spacing:.2px!important}
+#side-quotes .quote-window-title small{display:block!important;color:#e5eaf1!important;font-size:13px!important;font-weight:500!important}
+#side-quotes .quote-window-controls{position:relative!important;z-index:2!important;align-self:flex-start!important;margin-left:auto!important}
+#side-quotes .quote-window-btn{width:40px!important;height:38px!important;min-width:40px!important;border-radius:9px!important;background:#273449!important;border:1px solid #56647a!important;color:#fff!important}
+#side-quotes .quote-window-btn.close{background:#e6384d!important;border-color:#ff6575!important}
+#side-quotes .monthly-dues-content{
+  flex:1 1 auto!important;min-height:0!important;width:100%!important;
+  display:flex!important;flex-direction:column!important;gap:12px!important;
+  overflow:auto!important;padding:0 2px 2px!important;
+}
+#side-quotes .quote-create-panel{
+  flex:0 0 auto!important;display:grid!important;
+  grid-template-columns:minmax(0,1.15fr) minmax(390px,1fr)!important;
+  align-items:center!important;gap:22px!important;
+  min-height:134px!important;margin:0!important;padding:18px 22px 18px 24px!important;
+  border:1px solid #f2d4b8!important;border-left:6px solid #f58220!important;
+  border-radius:15px!important;
+  background:linear-gradient(120deg,#fff2e3 0%,#fff 48%,#fff8f0 100%)!important;
+  box-shadow:0 5px 15px #1720330b!important;
+  position:relative!important;overflow:hidden!important;
+}
+#side-quotes .quote-create-panel:before{
+  content:'▤'!important;display:grid!important;place-items:center!important;
+  width:70px!important;height:70px!important;position:absolute!important;left:22px!important;top:50%!important;transform:translateY(-50%)!important;
+  border-radius:17px!important;background:linear-gradient(135deg,#ff9b38,#ed6c12)!important;
+  color:#fff!important;font-size:42px!important;font-weight:800!important;box-shadow:0 6px 16px #f5822038!important;
+}
+#side-quotes .quote-create-intro{padding-left:88px!important;min-width:0!important;gap:6px!important}
+#side-quotes .quote-create-step{font-size:11px!important;letter-spacing:1.7px!important;color:#df6510!important}
+#side-quotes .quote-create-intro strong{font-size:23px!important;line-height:1.2!important;color:#172033!important}
+#side-quotes .quote-create-intro small{font-size:13px!important;color:#647184!important}
+#side-quotes .quote-create-actions{display:grid!important;grid-template-columns:minmax(180px,1fr) minmax(190px,auto)!important;align-items:end!important;gap:12px!important;min-width:0!important}
+#side-quotes .quote-branch-picker{min-width:0!important;width:100%!important;gap:7px!important}
+#side-quotes .quote-branch-picker span{font-size:12px!important;color:#303c4d!important;font-weight:800!important}
+#side-quotes .quote-branch-picker select{width:100%!important;min-width:0!important;height:48px!important;padding:0 14px!important;border:1.5px solid #e4a36d!important;border-radius:11px!important;font-size:14px!important;font-weight:750!important;box-shadow:0 2px 7px #f5822010!important}
+#side-quotes .quote-create-button{height:48px!important;min-width:190px!important;padding:0 18px!important;border-radius:11px!important;background:linear-gradient(110deg,#f58220,#ed6b10)!important;color:#fff!important;font-size:14px!important;font-weight:850!important;box-shadow:0 5px 12px #f5822035!important}
+#side-quotes .quote-create-button:disabled{background:#bfc5cd!important;box-shadow:none!important}
+#side-quotes .quote-register-filters{
+  flex:0 0 auto!important;display:grid!important;grid-template-columns:minmax(260px,1fr) minmax(220px,360px)!important;
+  gap:14px!important;align-items:center!important;margin:0!important;padding:0!important;
+}
+#side-quotes .quote-register-filters input,
+#side-quotes .quote-register-filters select{
+  width:100%!important;min-width:0!important;height:46px!important;margin:0!important;
+  padding:0 15px!important;border:1px solid #d9dee6!important;border-radius:11px!important;
+  background:#fff!important;color:#263244!important;font-size:14px!important;
+  box-shadow:0 3px 10px #1720330b!important;
+}
+#side-quotes #quoteRegisterList{
+  flex:1 1 auto!important;min-height:180px!important;max-height:none!important;
+  overflow:auto!important;border:1px solid #dfe3e9!important;border-radius:13px!important;
+  background:#fff!important;box-shadow:0 5px 16px #1720330b!important;
+}
+#side-quotes #quoteRegisterList>div{overflow-x:auto!important;min-height:100%!important}
+#side-quotes #quoteRegisterList .invoice-register-table{
+  width:100%!important;min-width:1040px!important;margin:0!important;
+  border-collapse:separate!important;border-spacing:0!important;font-size:13px!important;
+}
+#side-quotes #quoteRegisterList .invoice-register-table thead th{
+  position:sticky!important;top:0!important;z-index:1!important;
+  padding:15px 11px!important;border:0!important;border-bottom:1px solid #e86d12!important;
+  background:linear-gradient(110deg,#f58220,#e96d12)!important;color:#fff!important;
+  font-size:12px!important;font-weight:850!important;white-space:nowrap!important;
+}
+#side-quotes #quoteRegisterList .invoice-register-table tbody td{
+  padding:13px 11px!important;border-bottom:1px solid #edf0f3!important;
+  background:#fff!important;color:#263244!important;font-size:12px!important;vertical-align:middle!important;
+}
+#side-quotes #quoteRegisterList .invoice-register-table tbody tr:nth-child(even) td{background:#fffaf5!important}
+#side-quotes #quoteRegisterList .invoice-register-table tbody tr:hover td{background:#fff1e3!important}
+#side-quotes #quoteRegisterList .invoice-register-table tbody td:first-child{font-weight:850!important;color:#172033!important}
+#side-quotes #quoteRegisterList .invoice-register-table tbody td:last-child{display:flex!important;align-items:center!important;gap:6px!important;white-space:nowrap!important}
+#side-quotes #quoteRegisterList .invoice-register-table button{
+  padding:8px 11px!important;border-radius:8px!important;font-size:11px!important;font-weight:800!important;
+  white-space:nowrap!important;box-shadow:0 2px 6px #17203310!important;
+}
+#side-quotes #quoteRegisterList .invoice-register-table .invoice-view-btn{
+  background:#fff8f0!important;color:#a84c08!important;border:1px solid #e67c25!important;
+}
+#side-quotes #quoteRegisterList .invoice-register-table button[onclick^="editSavedQuote"]{
+  background:#1d70b7!important;color:#fff!important;border:1px solid #1d70b7!important;
+}
+#side-quotes #quoteRegisterList .invoice-register-table button[onclick^="convertSavedQuoteToInvoice"]{
+  background:#16834a!important;color:#fff!important;border:1px solid #16834a!important;
+}
