@@ -1931,7 +1931,7 @@ body>header button[onclick="logoutFozan()"]{border:0!important;border-radius:9px
  border-color:#ff9b39!important;box-shadow:0 5px 14px #f5822038!important}
 .side-link.active>span{background:#ffffff25!important;color:#fff!important}
 .fozan-sidebar:after{
- content:"▣  Fozan Press Software     Version: V2.8.295";display:block!important;margin:18px 2px 0!important;
+ content:"▣  Fozan Press Software     Version: V2.8.302";display:block!important;margin:18px 2px 0!important;
  padding:13px 9px!important;border:1px solid var(--fp-orange)!important;border-radius:10px!important;
  color:#f4f6f9!important;font-size:10px!important;font-weight:800!important;letter-spacing:.1px!important;
  background:#ffffff08!important;text-align:center!important
