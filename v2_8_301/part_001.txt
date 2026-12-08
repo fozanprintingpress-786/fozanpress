@@ -42,7 +42,7 @@
 try{if(sessionStorage.getItem('fozan_user_session'))document.documentElement.classList.add('fozan-session-restoring');}catch(e){}
 </script>
 <style id="fozan-session-paint-guard-style">html.fozan-session-restoring #fozanLogin{display:none!important}</style>
-<title>Fozan Press — Business Management System V2.8.301</title>
+<title>Fozan Press — Business Management System V2.8.302</title>
 <style id="fozan-admin-settings-style">
 .admin-settings-nav{display:none!important}body.admin-role .admin-settings-nav{display:flex!important}
 .fp-settings-panel{max-width:1100px!important;margin:0 auto!important;padding:22px!important}
