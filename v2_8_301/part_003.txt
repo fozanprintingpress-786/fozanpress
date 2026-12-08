@@ -1139,8 +1139,19 @@ async function fetchAllFozanCloudRows(table, orderColumn='id'){
   return rows;
 }
 
+const PENDING_SALES_KEY='fozan_pending_cloud_sales_v302';
+function pendingCloudSaleIds(){
+  try{return new Set(JSON.parse(localStorage.getItem(PENDING_SALES_KEY)||'[]').map(String));}
+  catch(e){return new Set();}
+}
+function markSalePendingCloudSync(id){
+  if(!id)return;
+  const ids=pendingCloudSaleIds();ids.add(String(id));
+  localStorage.setItem(PENDING_SALES_KEY,JSON.stringify([...ids]));
+}
+
 async function cloudSyncData(){
-  if(CLOUD_READ_ONLY || !CLOUD_WRITE_ENABLED || !CLOUD_ENABLED || !cloudReady) return;
+  if(CLOUD_READ_ONLY || !CLOUD_WRITE_ENABLED || !CLOUD_ENABLED || !cloudReady) return false;
   cloudStatus('Saving changes to cloud...');
   try{
     const syncBranch = currentUserRole==='branch' ? String(FOZAN_USERS[currentUserKey]?.branch||activeBranch) : 'all';
@@ -1223,10 +1234,15 @@ async function cloudSyncData(){
       const {error:sharedError}=await supabaseClient.from('fozan_shared_records').upsert(sharedRows,{onConflict:'id'});
       if(sharedError) console.warn('Shared invoices/customers cloud sync unavailable. Run the fo zan_shared_records SQL setup in the source comments.',sharedError);
     }
+    const pendingIds=pendingCloudSaleIds();
+    salesRows.forEach(row=>pendingIds.delete(String(row.id)));
+    localStorage.setItem(PENDING_SALES_KEY,JSON.stringify([...pendingIds]));
     cloudStatus('Cloud saved • shared on all PCs', true);
+    return true;
   }catch(e){
     console.error('Cloud save error:',e);
-    cloudStatus('Cloud save failed — run the branch_id SQL migration in the app comments, then refresh');
+    cloudStatus('Cloud save failed — sale retained locally for retry. '+(e.message||''));
+    return false;
   }
 }
 async function cloudDeleteRow(table,id){
@@ -1321,7 +1337,8 @@ async function cloudLoad(){
 
     // Replace the old local snapshot with cloud records. This prevents stale
     // browser-cache sales from appearing as new sales after opening the app.
-    const addedDuringLoadSales=data.sales.filter(x=>!salesIdsAtRequestStart.has(String(x.id)));
+    const pendingSaleIds=pendingCloudSaleIds();
+    const addedDuringLoadSales=data.sales.filter(x=>!salesIdsAtRequestStart.has(String(x.id))||pendingSaleIds.has(String(x.id)));
     const addedDuringLoadExpenses=data.expenses.filter(x=>!expenseIdsAtRequestStart.has(String(x.id)));
     const salesById=new Map(cloudSales.map(x=>[String(x.id),x]));
     addedDuringLoadSales.forEach(x=>{if(!salesById.has(String(x.id)))salesById.set(String(x.id),x);});
