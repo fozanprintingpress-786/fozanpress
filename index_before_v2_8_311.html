@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fozan Printing Press — Loading V2.8.302</title>
+<style>
+html,body{margin:0;min-height:100%;font-family:Arial,sans-serif;background:#101820;color:#fff}
+body{display:grid;place-items:center;padding:24px;box-sizing:border-box}
+.loader-card{width:min(520px,100%);padding:28px;border-radius:18px;background:#fff;color:#17212b;box-shadow:0 18px 50px #0003}
+.logo{font-weight:800;color:#f58220;font-size:20px;margin-bottom:14px}
+h1{font-size:22px;margin:0 0 10px} .muted{color:#586575;font-size:14px;line-height:1.5}
+.bar{height:8px;background:#e8edf2;border-radius:9px;overflow:hidden;margin:20px 0}
+.bar span{display:block;height:100%;width:0;background:#f58220;transition:width .2s}
+#detail{font-size:12px;color:#64748b;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="loader-card">
+<div class="logo">FP / FOZAN</div>
+<h1>Fozan Printing Press</h1>
+<p class="muted">Business Management System — Version 2.8.302</p>
+<div class="bar"><span id="progress"></span></div>
+<div id="status" class="muted">Loading application files…</div>
+<div id="detail"></div>
+</div>
+<script>
+(async function(){
+ const files = [
+  "./v2_8_301/part_001.txt",
+  "./v2_8_301/part_002.txt",
+  "./v2_8_301/part_003.txt",
+  "./v2_8_301/part_004.txt",
+  "./v2_8_301/part_005.txt",
+  "./v2_8_301/part_006.txt",
+  "./v2_8_301/part_007.txt",
+  "./v2_8_301/part_008.txt",
+  "./v2_8_301/part_009.txt",
+  "./v2_8_301/part_010.txt"
+ ];
+ const status = document.getElementById("status");
+ const detail = document.getElementById("detail");
+ const progress = document.getElementById("progress");
+ try {
+   const pieces = [];
+   for (let i=0; i<files.length; i++) {
+     status.textContent = `Loading application files… ${i+1}/${files.length}`;
+     const response = await fetch(files[i] + "?v=2.8.302", {cache:"no-store"});
+     if (!response.ok) throw new Error("Could not load " + files[i] + " (HTTP " + response.status + ")");
+     pieces.push(await response.text());
+     progress.style.width = Math.round(((i+1)/files.length)*100) + "%";
+   }
+   const app = pieces.join("");
+   if (!app.includes("V2.8.302") || !app.toLowerCase().includes("</html>") || !app.toLowerCase().includes("<html")) {
+     throw new Error("Application version/integrity check failed.");
+   }
+   status.textContent = "Starting Fozan Press V2.8.302…";
+   document.open("text/html", "replace");
+   document.write(app);
+   document.close();
+ } catch (error) {
+   status.textContent = "Application could not be loaded.";
+   detail.textContent = String(error);
+   console.error("Fozan Press V2.8.301 loader:", error);
+ }
+})();
+</script>
+</body>
+</html>
