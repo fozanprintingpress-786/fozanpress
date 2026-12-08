@@ -1643,8 +1643,9 @@ function removeDailySaleFromSavedInvoice(sale){
   return true;
 }
 
-function saveSale(){
+async function saveSale(){
   if(previewMode)return alert('Preview mode صرف دیکھنے کے لیے ہے۔');
+  if(CLOUD_ENABLED && CLOUD_WRITE_ENABLED && !cloudReady)return alert('Cloud is still loading. Please wait until Cloud connected before saving a sale.');
   if(!requireActionPassword())return;
   if(activeBranch==='all' && !editingSale)return alert('Combined Report is view-only. Select Head Office or Bahria Enclave Office before saving a new sale.');
   if(activeBranch==='all')return alert('Select Head Office or Bahria Enclave Office before editing a sale.');
@@ -1745,7 +1746,18 @@ function saveSale(){
       applyDailySalePaymentToSavedInvoices(customer,amount,date,time,receivedBy,obj.id);
     }
   }
-  persist();closeSaleModal();refreshSaleSuggestions();refreshBillCustomerList();
+  const savedSaleId=editingSale?String(editingSale):String(data.sales[data.sales.length-1]?.id||'');
+  if(CLOUD_ENABLED && CLOUD_WRITE_ENABLED){
+    localStorage.setItem(KEY,JSON.stringify(data));
+    markSalePendingCloudSync(savedSaleId);
+    const cloudSaved=await cloudSyncData();
+    if(!cloudSaved){
+      alert('Sale is saved on this PC, but cloud confirmation failed. It has been kept for retry. Do not clear browser data; use Cloud Refresh after the connection is restored.');
+    }
+  }else{
+    persist();
+  }
+  closeSaleModal();refreshSaleSuggestions();refreshBillCustomerList();
   renderDateHistory();renderDashboard();renderSales();refreshManagementMenuCounts();
 }
 window.saveSale = saveSale;
