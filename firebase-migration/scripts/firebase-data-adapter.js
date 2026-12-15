@@ -51,7 +51,12 @@ export function createFozanFirebaseAdapter({ auth, db, sdk }) {
       const payload = {...data};
       if (collection !== 'items') payload.branch_id = String(payload.branch_id ?? user.branchId);
       if (user.role === 'branch' && payload.branch_id !== user.branchId) throw new Error('Cannot create a record for another branch.');
-      return sdk.setDoc(sdk.doc(db, collection, String(id)), payload, {merge: false});
+      const ref = sdk.doc(db, collection, String(id));
+      return sdk.runTransaction(db, async tx => {
+        const existing = await tx.get(ref);
+        if (existing.exists()) throw new Error(`Create conflict: ${collection}/${id} already exists.`);
+        tx.set(ref, payload);
+      });
     },
     async update(collection, id, data) {
       requireCollection(collection);

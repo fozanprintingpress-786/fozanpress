@@ -6,6 +6,7 @@ This directory is an additive, offline preparation candidate for `firebase-migra
 
 - Project: `fozan-printing-press` (`1075580791764`), Firestore Native database in `asia-south1`.
 - Auth: three enabled email/password users. All three now have an active `user_profiles/{uid}` document with matching UID, email, and role/branch assignment.
+- The legacy login form expects plus-alias addresses (`+admin`, `+head`, `+bahria`), while the three current Firebase Auth accounts use different email addresses. The Firebase login conversion must authenticate by the signed-in account and then derive role/branch from `user_profiles/{uid}`; it must not preserve a client-selected role as authorization.
 - Existing collections: only `user_profiles`; four documents after the approved Branch 2 create-only correction. The original mismatched Branch 2 profile is preserved unchanged.
 - Rules: existing ruleset remains authoritative. Branch reads/writes are scoped to the profile's own branch for sales, expenses, and shared records; staff writes and item writes are Admin-only. Salary payments is explicitly present in the rules. Salary advance falls through to deny-all.
 - A pre-correction export and rules snapshot with SHA-256 verification is kept outside the repository in the local backup folder. It contains no bulk business records because none were present in Firestore at backup time.
@@ -27,8 +28,10 @@ Firebase Auth users and profiles are not part of business-data conversion. The c
 
 - `transform-supabase-export.mjs` converts a local JSON snapshot into Firestore REST document payloads. It performs no network calls and writes its output with create-new semantics (`wx`).
 - `validate-candidate.mjs` checks exact expected collection counts, duplicate IDs, supported collections, branch IDs, and excluded salary module markers.
-- `firebase-data-adapter.js` is an additive modular-Web-SDK adapter for staging integration. The app must inject its pinned Firebase SDK functions. It gates access on the signed-in UID profile and applies role-aware branch filtering and write checks; Firestore rules remain the security boundary.
+- `firebase-data-adapter.js` is an additive modular-Web-SDK adapter for staging integration. The app must inject its pinned Firebase SDK functions. It gates access on the signed-in UID profile, applies role-aware branch filtering and write checks, and uses a transaction to reject duplicate IDs on new-record creation; Firestore rules remain the security boundary.
 - No candidate payload, source data, secrets, or Firebase config values are committed.
+
+The adapter and offline scripts received local smoke tests against synthetic fixtures. These are unit-level checks only; they do not certify full legacy-app behavior or exercise the deployed Firestore rules in an Emulator.
 
 ## Validation sequence before any migration write
 
@@ -43,5 +46,5 @@ Firebase Auth users and profiles are not part of business-data conversion. The c
 ## Current blockers
 
 - No current Supabase row export or current table schema/count snapshot has been supplied to this candidate, so record conversion counts and field-level equivalence are not yet established.
-- The legacy app directly uses Supabase Auth, PostgREST upserts/deletes, realtime, local persistence, and server-side account provisioning. The adapter is not yet wired into the monolithic app; full feature conversion requires the source table schema and an Emulator-backed behavior test pass.
+- The legacy app directly uses Supabase Auth, PostgREST upserts/deletes, realtime/polling, local persistence, and server-side account provisioning. The adapter is not yet wired into the nine-part monolithic app; full feature conversion requires the source table schema, review of each operation and its side effects, and an Emulator-backed behavior test pass.
 - Current Firestore has only the four user profile documents, so application data/functionality cannot yet be validated against migrated business records.

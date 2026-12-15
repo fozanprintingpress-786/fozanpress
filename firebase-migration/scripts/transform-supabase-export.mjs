@@ -14,11 +14,8 @@ const mapping = {
   fozan_items: { collection: 'items', branchScoped: false },
   fozan_shared_records: { collection: 'shared_records', branchScoped: true },
 };
-const excludedModule = new Set([
-  'salary_payment', 'salary_payments', 'salary_advance', 'salary_advances',
-  'salary payments', 'salary advance',
-]);
 const normalize = value => String(value ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+const isExcludedModule = value => /^salary_?(payments?|advances?)$/.test(normalize(value));
 const validDocId = id => id && id !== '.' && id !== '..' && !id.includes('/') && !/^__.*__$/.test(id);
 
 function encode(value, path) {
@@ -48,8 +45,7 @@ for (const [table, spec] of Object.entries(mapping)) {
   counts[spec.collection] = 0;
   excluded[table] = 0;
   for (const row of rows) {
-    const type = normalize(row.record_type ?? row.module ?? row.kind ?? row.category);
-    if (excludedModule.has(type)) { excluded[table]++; continue; }
+    if ([row.record_type, row.module, row.kind, row.category].some(isExcludedModule)) { excluded[table]++; continue; }
     if (row.id === undefined || row.id === null) { errors.push(`${table}: row missing id`); continue; }
     const id = String(row.id);
     if (!validDocId(id)) { errors.push(`${table}/${id}: invalid Firestore document ID`); continue; }

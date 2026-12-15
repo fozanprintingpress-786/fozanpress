@@ -23,7 +23,7 @@ for (const doc of candidate.documents ?? []) {
   const fields = doc.fields ?? {};
   const read = field => fields[field]?.stringValue ?? fields[field]?.integerValue ?? null;
   if (['sales', 'expenses', 'staff', 'shared_records'].includes(doc.collection) && !['1', '2'].includes(String(read('branch_id')))) errors.push(`${key}: branch_id must be "1" or "2"`);
-  const marker = `${read('record_type') ?? ''} ${read('module') ?? ''} ${read('kind') ?? ''}`.toLowerCase();
+  const marker = ['record_type', 'module', 'kind', 'category'].map(read).filter(Boolean).join(' ').toLowerCase();
   if (/salary[\s_-]*(payments?|advances?)/.test(marker)) errors.push(`${key}: excluded salary module data detected`);
 }
 for (const [collection, count] of Object.entries(expected.counts ?? {})) {
