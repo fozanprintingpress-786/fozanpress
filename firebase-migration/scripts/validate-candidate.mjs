@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+import { readFile } from 'node:fs/promises';
+
+const [candidatePath, expectedPath] = process.argv.slice(2);
+if (!candidatePath || !expectedPath) {
+  console.error('Usage: node validate-candidate.mjs <candidate.json> <expected-counts.json>');
+  process.exit(2);
+}
+const candidate = JSON.parse(await readFile(candidatePath, 'utf8'));
+const expected = JSON.parse(await readFile(expectedPath, 'utf8'));
+const errors = [];
+if (candidate.mode !== 'offline-candidate-only') errors.push('candidate mode is not offline-only');
+if (candidate.targetProject !== 'fozan-printing-press') errors.push('unexpected target project');
+if (candidate.summary?.errorCount !== 0) errors.push('transform report contains errors');
+const ids = new Set();
+const counts = {};
+for (const doc of candidate.documents ?? []) {
+  if (!['sales', 'expenses', 'staff', 'items', 'shared_records'].includes(doc.collection)) errors.push(`out-of-scope collection: ${doc.collection}`);
+  const key = `${doc.collection}/${doc.id}`;
+  if (ids.has(key)) errors.push(`duplicate target: ${key}`);
+  ids.add(key);
+  counts[doc.collection] = (counts[doc.collection] ?? 0) + 1;
+  const fields = doc.fields ?? {};
+  const read = field => fields[field]?.stringValue ?? fields[field]?.integerValue ?? null;
+  if (['sales', 'expenses', 'staff', 'shared_records'].includes(doc.collection) && !['1', '2'].includes(String(read('branch_id')))) errors.push(`${key}: branch_id must be "1" or "2"`);
+  const marker = `${read('record_type') ?? ''} ${read('module') ?? ''} ${read('kind') ?? ''}`.toLowerCase();
+  if (/salary[\s_-]*(payments?|advances?)/.test(marker)) errors.push(`${key}: excluded salary module data detected`);
+}
+for (const [collection, count] of Object.entries(expected.counts ?? {})) {
+  if ((counts[collection] ?? 0) !== count) errors.push(`${collection}: expected ${count}, got ${counts[collection] ?? 0}`);
+}
+for (const collection of Object.keys(counts)) {
+  if (!(collection in (expected.counts ?? {}))) errors.push(`${collection}: missing expected count`);
+}
+console.log(JSON.stringify({pass: errors.length === 0, documentCount: candidate.documents?.length ?? 0, counts, errors}, null, 2));
+if (errors.length) process.exitCode = 1;
