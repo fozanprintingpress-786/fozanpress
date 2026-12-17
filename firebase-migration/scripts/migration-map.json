@@ -2,14 +2,42 @@
   "sourceProject": "ervxidorfqwocxotlpgq",
   "targetProject": "fozan-printing-press",
   "sourceTables": {
-    "fozan_sales": { "targetCollection": "sales", "branchScoped": true },
-    "fozan_expenses": { "targetCollection": "expenses", "branchScoped": true },
-    "fozan_staff": { "targetCollection": "staff", "branchScoped": true },
-    "fozan_items": { "targetCollection": "items", "branchScoped": false },
-    "fozan_shared_records": { "targetCollection": "shared_records", "branchScoped": true }
+    "fozan_sales": {
+      "targetCollection": "sales",
+      "branchScoped": true
+    },
+    "fozan_expenses": {
+      "targetCollection": "expenses",
+      "branchScoped": true
+    },
+    "fozan_staff": {
+      "targetCollection": "staff",
+      "branchScoped": true
+    },
+    "fozan_items": {
+      "targetCollection": "items",
+      "branchScoped": false
+    },
+    "fozan_shared_records": {
+      "targetCollection": "shared_records",
+      "branchScoped": true
+    }
   },
-  "preserve": ["source id as Firestore document ID", "all source columns", "branch_id as a string", "timestamp and relationship fields", "source table and source id under _migration"],
-  "excludedModules": ["salary_payments", "salary_payment", "salary_advance", "salary_advances", "salary payments", "salary advance"],
+  "preserve": [
+    "source id as Firestore document ID",
+    "all in-scope source fields for sales, expenses, items, and shared records",
+    "staff: id, branch_id, name, designation, created_at only",
+    "branch_id as a string",
+    "timestamp and logical relationship fields",
+    "source table and source id under _migration"
+  ],
+  "excludedModules": [
+    "Salary Payments",
+    "Salary Advance",
+    "fozan_expenses/mw2d43hdrho5rf (Advance Salary description)",
+    "fozan_expenses/mwi162n0gprjr4 (FOZAN_STAFF advance reference)",
+    "fozan_staff fields: monthly_salary, leave_by_month, paid_by_month, advance_by_month, custom_fields"
+  ],
   "identity": "Firebase Auth accounts and user_profiles are provisioned separately; migration does not create or modify Auth users or user_profiles.",
   "writePolicy": "Offline conversion only. No production Firestore bulk writes. A later approved migration must use create-only writes and report conflicts before any apply step."
 }
