@@ -47,39 +47,9 @@ Production branch: `main` (must remain unchanged until acceptance)
 This commit is an audit/plan only. It does not change application behavior, does not migrate data, does not change Supabase, and does not deploy anything.
 
 
----
 
-## Guarded Firestore staging import runner
+## Current operator instructions
 
-The branch now also contains `firebase-migration/migrate.mjs` and its `package.json`. The runner was authored against the currently verified source schema and row counts above.
+Use `CLOUD_SHELL_RUNBOOK.md` and the audited runner at `scripts/cloud-shell-migrate.mjs`. Do not use a public anon key for the bulk export; the runner requires the Supabase service-role secret entered only into the temporary Cloud Shell environment. The runner is dry-run by default and does not write to Firestore unless `--apply` is explicitly supplied.
 
-- It reads only the five audited source tables.
-- It writes JSON snapshots locally before any Firestore write.
-- It refuses to continue if a source table count differs from the audited baseline.
-- It stages documents only under `fozan_migration_v1/{table}/records/{id}`; it does not touch application collections.
-- It never overwrites an existing Firestore document. An identical document is skipped; a conflicting document stops the run.
-- It strips salary, salary payment, leave and salary-advance fields from staff rows.
-- It does not create or modify Firebase Auth users, Security Rules, Hosting, Vercel, or Supabase.
-
-### Cloud Shell execution
-
-Set these environment variables in Cloud Shell (use the existing public Supabase anon key; never commit it):
-
-```bash
-export SUPABASE_URL='https://ervxidorfqwocxotlpgq.supabase.co'
-export SUPABASE_ANON_KEY='YOUR_EXISTING_PUBLIC_ANON_KEY'
-export FIREBASE_PROJECT_ID='fozan-printing-press'
-```
-
-Then run from the `firebase-migration` directory:
-
-```bash
-npm install
-gcloud auth application-default login
-gcloud config set project fozan-printing-press
-npm run migrate:dry
-```
-
-Review the generated `backup-before-firestore-import/*.json` files and the exact counts. Only then run `npm run migrate:apply`.
-
-**Important:** This creates a data-only staging snapshot. It does not complete Firebase app integration or production cutover. The Firebase Auth role mapping, trusted branch authorization, repository adapters, offline/realtime behavior, and full invoice/payment workflow tests remain mandatory before switching the live app.
+The repository also contains the offline transform/validator and the Firebase adapter candidate. The application is still Supabase-backed; no Firebase integration or production cutover is complete.
