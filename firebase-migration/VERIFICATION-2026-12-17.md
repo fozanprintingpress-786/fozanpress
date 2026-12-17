@@ -113,3 +113,15 @@ The current additive Firebase adapter is not a drop-in replacement: it does not 
 - The available browser connector can read the Cloud Shell tab but cannot type into the terminal or execute commands. No source export, backup, dry run, or Firestore write has been executed in that terminal during this run.
 - The migration runner has been hardened to create timestamped JSON/CSV backups with SHA-256 manifests, record exact exclusion IDs/reasons, sanitize payroll fields from staff documents, and compare fields before treating an existing Firestore document as an idempotent match.
 - The app remains Supabase-backed; no Firebase application cutover has occurred.
+
+
+## Final staging verification — 2026-12-17
+
+- Latest static-check workflow run: `50121316934`, conclusion **success**. It passed Node syntax checks for the Cloud Shell runner, offline transformer, validator, and modular Firebase adapter, plus JSON parsing for the migration map.
+- Latest Vercel staging preview: **READY**, deployment `dpl_3TW3Ruj148G5VXkkJX6WNAMWa1ym`, commit `7d9bd91802a67ea2b19204ffc481e901ade1780c`, URL https://fozanpress-lgpohvvxo-fozan-printing-press.vercel.app.
+- GitHub staging branch is 32 commits ahead of `main`, 0 commits behind. No merge or write to `main` was performed.
+- Read-only ID/branch audit: every source table has zero missing IDs, zero duplicate IDs, and zero invalid branch IDs. Verified counts: sales 1,351; expenses 241; staff 4; items 89; shared records 240.
+- Expected in-scope Firestore documents: sales 1,351; expenses 239; staff 4 (basic fields only); items 89; shared records 240; total 1,923.
+- The two excluded expense IDs are `mw2d43hdrho5rf` and `mwi162n0gprjr4`; both are branch 1. The raw backup must retain them, while the Firestore candidate excludes them.
+- The Cloud Shell tab is signed into the Firebase project and the Firestore Native database exists in `asia-south1`. The connected browser interface is read-only for that tab; it cannot enter terminal commands. Therefore the row export, CSV/JSON backup creation, schema dump, dry-run, and Firestore apply have **not** been executed.
+- No Firestore business records, Firebase Auth users/profiles, Supabase data/policies, or Vercel production settings were changed.
