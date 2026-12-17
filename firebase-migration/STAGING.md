@@ -17,7 +17,7 @@ This directory is an additive, offline preparation candidate for `firebase-migra
 | --- | --- | --- |
 | `fozan_sales` | `sales` | Preserve source `id`; `branch_id` required as string `1` or `2` |
 | `fozan_expenses` | `expenses` | Preserve source `id`; `branch_id` required as string `1` or `2` |
-| `fozan_staff` | `staff` | Preserve source `id`; `branch_id` required as string `1` or `2` |
+| `fozan_staff` | `staff` | Preserve `id`, `branch_id`, `name`, `designation`, `created_at`; omit payroll fields |
 | `fozan_items` | `items` | Preserve source `id`; shared collection; Admin-only writes |
 | `fozan_shared_records` | `shared_records` | Preserve source `id`; `branch_id` required as string `1` or `2` |
 | `fozan_user_access` | No client collection | Authorization is derived from Firebase Auth UID and trusted profile/rules; never trust client-supplied roles |
