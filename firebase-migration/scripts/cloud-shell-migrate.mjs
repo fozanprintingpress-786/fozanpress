@@ -12,6 +12,7 @@ const PROJECT = 'fozan-printing-press';
 const SOURCE_PROJECT = 'ervxidorfqwocxotlpgq';
 const PAGE_SIZE = 1000;
 const CHUNK_SIZE = 400;
+const EXPECTED_SOURCE_ROWS = { fozan_sales: 1351, fozan_expenses: 241, fozan_staff: 4, fozan_items: 89, fozan_shared_records: 240 };
 const APPLY = process.argv.includes('--apply');
 const EXPORT_ONLY = process.argv.includes('--export-only');
 const tables = {
@@ -65,11 +66,15 @@ const encode = value => {
 };
 const docIdOk = id => id && id !== '.' && id !== '..' && !id.includes('/') && !/^__.*__$/.test(id);
 const markerText = row => [row.record_type,row.module,row.kind,row.category,row.type].filter(Boolean).join(' ').replace(/[_-]+/g,' ');
+const isExcluded = (table, row) => excluded.test(markerText(row)) || (table === 'fozan_expenses' && (/salary/i.test(String(row.description ?? '')) || /advance/i.test(String(row.taken_by ?? ''))));
 
 const exported = {};
 for (const table of Object.keys(tables)) {
   exported[table] = await exportTable(table);
   console.log(`Exported ${table}: ${exported[table].length}`);
+  if (exported[table].length !== EXPECTED_SOURCE_ROWS[table]) {
+    throw new Error(`Safety stop: ${table} expected ${EXPECTED_SOURCE_ROWS[table]} rows from the audited snapshot, received ${exported[table].length}. No Firestore writes were attempted.`);
+  }
 }
 const exportPath = 'fozan-supabase-export.local.json';
 await writeFile(exportPath, JSON.stringify(exported, null, 2), { flag: 'w', mode: 0o600 });
@@ -81,7 +86,7 @@ for (const [table, spec] of Object.entries(tables)) {
   counts[spec.collection] = 0;
   skipped[table] = 0;
   for (const row of exported[table]) {
-    if (excluded.test(markerText(row))) { skipped[table]++; continue; }
+    if (isExcluded(table, row)) { skipped[table]++; continue; }
     const id = String(row.id ?? '');
     if (!docIdOk(id)) { errors.push(`${table}: missing/invalid id ${id}`); continue; }
     const data = structuredClone(row);
