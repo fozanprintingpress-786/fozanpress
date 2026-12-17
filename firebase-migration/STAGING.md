@@ -22,7 +22,7 @@ This directory is an additive, offline preparation candidate for `firebase-migra
 | `fozan_shared_records` | `shared_records` | Preserve source `id`; `branch_id` required as string `1` or `2` |
 | `fozan_user_access` | No client collection | Authorization is derived from Firebase Auth UID and trusted profile/rules; never trust client-supplied roles |
 
-Firebase Auth users and profiles are not part of business-data conversion. The candidate does not create users or profile documents. Salary Payments and Salary Advance are excluded; no salary collections are accepted by the adapter or converter.
+Firebase Auth users and profiles are not part of business-data conversion. The candidate does not create users or profile documents. Salary Payments and Salary Advance are excluded; no salary collections are accepted by the adapter or converter. All four ordinary staff records remain in scope, but `monthly_salary`, `leave_by_month`, `paid_by_month`, `advance_by_month`, and `custom_fields` are excluded from the Firestore staff documents. Two expense rows are explicitly excluded: `mw2d43hdrho5rf` (Advance Salary description) and `mwi162n0gprjr4` (staff advance marker in `taken_by`).
 
 ## Candidate tools
 
@@ -45,6 +45,6 @@ The adapter and offline scripts received local smoke tests against synthetic fix
 
 ## Current blockers
 
-- No current Supabase row export or current table schema/count snapshot has been supplied to this candidate, so record conversion counts and field-level equivalence are not yet established.
+- A read-only count/branch audit has now verified 1,925 source rows and the eight Shared Records types. A full row export, CSV/JSON backup, SHA-256 verification, schema-only dump, and field-level comparison have not yet been executed in Cloud Shell.
 - The legacy app directly uses Supabase Auth, PostgREST upserts/deletes, realtime/polling, local persistence, and server-side account provisioning. The adapter is not yet wired into the nine-part monolithic app; full feature conversion requires the source table schema, review of each operation and its side effects, and an Emulator-backed behavior test pass.
 - Current Firestore has only the four user profile documents, so application data/functionality cannot yet be validated against migrated business records.
