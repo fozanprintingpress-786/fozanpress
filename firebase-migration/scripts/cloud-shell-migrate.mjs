@@ -22,7 +22,7 @@ const tables = {
   fozan_items: { collection: 'items', branchScoped: false },
   fozan_shared_records: { collection: 'shared_records', branchScoped: true },
 };
-const excluded = /salary[\\s_-]*(payments?|advances?)/i;
+const excluded = /salary[\s_-]*(payments?|advances?)/i;
 const projectUrl = process.env.SUPABASE_URL || `https://${SOURCE_PROJECT}.supabase.co`;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!serviceKey) throw new Error('Set SUPABASE_SERVICE_ROLE_KEY in this Cloud Shell session. Never paste it into GitHub or chat.');
