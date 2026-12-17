@@ -71,7 +71,13 @@ read -s -p "Supabase DB password: " PGPASSWORD
 echo
 PGPASSFILE="$(mktemp)"
 chmod 600 "$PGPASSFILE"
-printf '%s:%s:%s:%s:%s\\n' "$PGHOST" "$PGPORT" "$PGDATABASE" "$PGUSER" "$PGPASSWORD" > "$PGPASSFILE"
+escape_pgpass() {
+  local value="$1"
+  value="${value//\\\\/\\\\\\\\}"
+  value="${value//:/\\:}"
+  printf '%s' "$value"
+}
+printf '%s:%s:%s:%s:%s\\n' "$PGHOST" "$PGPORT" "$PGDATABASE" "$PGUSER" "$(escape_pgpass "$PGPASSWORD")" > "$PGPASSFILE"
 unset PGPASSWORD
 export PGPASSFILE
 SCHEMA_DIR="fozan-schema-backup-$(date -u +%Y%m%dT%H%M%SZ)"
