@@ -57,3 +57,15 @@ This report intentionally does not include policy expressions or account identif
 4. Exercise rules and app behavior in the Firebase Emulator and staging deployment.
 5. Import only after a verified backup, clean dry run, conflict report, and separately reviewed authorization.
 6. Keep Supabase and Vercel production untouched until the owner authorizes a tested cutover.
+
+
+## Follow-up hardening — 2026-12-17
+
+- Added a source-count safety gate to the Cloud Shell runner: it stops before Firestore writes unless all five source table counts still match the audited baseline (1,925 raw rows).
+- Corrected salary-module marker matching and added the audited exclusion for the two salary-advance expense rows (identified by the source fields; no row contents or identifiers are reproduced here). Expected in-scope candidate total: 1,923.
+- The runner remains dry-run by default; Firestore writes require an explicit `--apply` after export and report review.
+- Removed a duplicate, less-safe runner so the documented service-role-key runner is the single source of truth.
+- Updated the README to point to `CLOUD_SHELL_RUNBOOK.md` and `scripts/cloud-shell-migrate.mjs`.
+- Latest Vercel preview for `firebase-migration-staging` is READY at https://fozanpress-d2zh4gzjn-fozan-printing-press.vercel.app (commit `f8e56367`). This preview still serves the existing Supabase-backed V2.8.340 application; it is not Firebase integration evidence.
+
+**Still not executed:** Cloud Shell export/dry-run/apply, Firebase app adapter wiring, emulator authorization tests, full app workflow tests, and production cutover. No Supabase production data/policies, Firebase business collections, or Vercel production settings were changed.
