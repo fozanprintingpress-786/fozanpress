@@ -27,7 +27,7 @@ const excluded = /salary[\s_-]*(payments?|advances?)/i;
 const projectUrl = process.env.SUPABASE_URL || `https://${SOURCE_PROJECT}.supabase.co`;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 if (!serviceKey) throw new Error('Set SUPABASE_SERVICE_ROLE_KEY in this Cloud Shell session. Never paste it into GitHub or chat.');
-if (!/^https:\\/\\//.test(projectUrl)) throw new Error('SUPABASE_URL must be HTTPS.');
+if (!projectUrl.startsWith('https://')) throw new Error('SUPABASE_URL must be HTTPS.');
 
 async function exportTable(table) {
   const rows = [];
