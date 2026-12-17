@@ -123,7 +123,9 @@ for (const [table, spec] of Object.entries(tables)) {
     if (!docIdOk(id)) { errors.push(`${table}: missing/invalid id ${id}`); continue; }
     if (seenIds.has(id)) { errors.push(`${table}/${id}: duplicate source document ID`); continue; }
     seenIds.add(id);
-    const data = structuredClone(row);
+    const data = table === 'fozan_staff'
+      ? { id: row.id, branch_id: row.branch_id, name: row.name, designation: row.designation, created_at: row.created_at }
+      : structuredClone(row);
     if (data.branch_id !== undefined && data.branch_id !== null) data.branch_id = String(data.branch_id);
     if (spec.branchScoped && !['1','2'].includes(String(data.branch_id ?? ''))) {
       errors.push(`${table}/${id}: branch_id must be "1" or "2"`); continue;
@@ -141,7 +143,7 @@ const actualExcludedIds = new Set(excludedRecords.filter(item => item.table === 
 if (actualExcludedIds.size !== expectedExcludedExpenseIds.size || [...expectedExcludedExpenseIds].some(id => !actualExcludedIds.has(id))) {
   errors.push('Salary Advance exclusion IDs do not match the audited two-record baseline; stop and reconcile before migration.');
 }
-const report = { mode: APPLY ? 'apply-requested' : 'dry-run', sourceProject: SOURCE_PROJECT, targetProject: PROJECT, backupDir, backupManifest, exportedRows: Object.fromEntries(Object.entries(exported).map(([k,v])=>[k,v.length])), targetCounts: counts, excludedRows: skipped, excludedRecords, documentCount: docs.length, errors };
+const report = { mode: APPLY ? 'apply-requested' : 'dry-run', sourceProject: SOURCE_PROJECT, targetProject: PROJECT, backupDir, backupManifest, exportedRows: Object.fromEntries(Object.entries(exported).map(([k,v])=>[k,v.length])), targetCounts: counts, excludedRows: skipped, excludedRecords, excludedStaffFields: ['monthly_salary','leave_by_month','paid_by_month','advance_by_month','custom_fields'], documentCount: docs.length, errors };
 await writeFile(backupDir + '/fozan-migration-report.json', JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
 console.log(JSON.stringify(report, null, 2));
 if (errors.length) throw new Error('Validation errors found. No Firestore writes were attempted.');
