@@ -14,6 +14,7 @@ const SOURCE_PROJECT = 'ervxidorfqwocxotlpgq';
 const PAGE_SIZE = 1000;
 const CHUNK_SIZE = 400;
 const EXPECTED_SOURCE_ROWS = { fozan_sales: 1351, fozan_expenses: 241, fozan_staff: 4, fozan_items: 89, fozan_shared_records: 240 };
+const EXPECTED_TARGET_COUNTS = { sales: 1351, expenses: 239, staff: 4, items: 89, shared_records: 240 };
 const APPLY = process.argv.includes('--apply');
 const EXPORT_ONLY = process.argv.includes('--export-only');
 const tables = {
@@ -142,6 +143,10 @@ for (const [table, spec] of Object.entries(tables)) {
 const actualExcludedIds = new Set(excludedRecords.filter(item => item.table === 'fozan_expenses').map(item => item.id));
 if (actualExcludedIds.size !== expectedExcludedExpenseIds.size || [...expectedExcludedExpenseIds].some(id => !actualExcludedIds.has(id))) {
   errors.push('Salary Advance exclusion IDs do not match the audited two-record baseline; stop and reconcile before migration.');
+}
+if (excludedRecords.length !== 2) errors.push('Exactly two audited Salary Advance expense rows must be excluded; found ' + excludedRecords.length + '.');
+for (const [collection, expected] of Object.entries(EXPECTED_TARGET_COUNTS)) {
+  if (counts[collection] !== expected) errors.push(collection + ': expected ' + expected + ' migrated documents, found ' + counts[collection] + '.');
 }
 const report = { mode: APPLY ? 'apply-requested' : 'dry-run', sourceProject: SOURCE_PROJECT, targetProject: PROJECT, backupDir, backupManifest, exportedRows: Object.fromEntries(Object.entries(exported).map(([k,v])=>[k,v.length])), targetCounts: counts, excludedRows: skipped, excludedRecords, excludedStaffFields: ['monthly_salary','leave_by_month','paid_by_month','advance_by_month','custom_fields'], documentCount: docs.length, errors };
 await writeFile(backupDir + '/fozan-migration-report.json', JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
