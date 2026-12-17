@@ -69,3 +69,47 @@ This report intentionally does not include policy expressions or account identif
 - Latest Vercel preview for `firebase-migration-staging` is READY at https://fozanpress-d2zh4gzjn-fozan-printing-press.vercel.app (commit `f8e56367`). This preview still serves the existing Supabase-backed V2.8.340 application; it is not Firebase integration evidence.
 
 **Still not executed:** Cloud Shell export/dry-run/apply, Firebase app adapter wiring, emulator authorization tests, full app workflow tests, and production cutover. No Supabase production data/policies, Firebase business collections, or Vercel production settings were changed.
+
+
+## Exact Salary Advance reconciliation and V2.8.340 operation inventory — 2026-12-17
+
+### Expense exclusion evidence
+
+A read-only query identified exactly two salary-advance expense rows:
+
+| Source ID | Branch | Amount (PKR) | Exclusion evidence |
+|---|---:|---:|---|
+| `mw2d43hdrho5rf` | 1 | 1,000 | Description: Advance Salary |
+| `mwi162n0gprjr4` | 1 | 200 | `taken_by` contains the structured `FOZAN_STAFF:…:advance` reference |
+
+The first row also carries the staff advance marker, so the two rows overlap across the two detection rules; they are two unique records, not three. Both are excluded. All other 239 expense rows remain in scope. The full raw export backup retains both excluded rows; only the Firestore candidate omits them.
+
+The four ordinary employee documents remain in scope. The Firestore candidate retains `id`, `branch_id`, `name`, `designation`, and `created_at`, while excluding payroll-related fields `monthly_salary`, `leave_by_month`, `paid_by_month`, `advance_by_month`, and `custom_fields`. No employee rows are dropped.
+
+### Shared Records verification
+
+All 240 rows have non-empty, unique IDs. Breakdown:
+
+- customers: 108 (94 branch 1, 14 branch 2)
+- deleted_customers: 6 (branch 1)
+- deleted_sales: 10 (1 branch 1, 9 branch 2)
+- invoice_drafts: 3 (2 branch 1, 1 branch 2)
+- invoices: 102 (91 branch 1, 11 branch 2)
+- purchases: 3 (branch 1)
+- quotes: 3 (branch 1)
+- suppliers: 5 (branch 1)
+
+All shared-record branches are 1 or 2. Original payloads are retained as raw source fields by the migration runner.
+
+### Existing V2.8.340 backend operations discovered
+
+The nine existing source chunks remain Supabase-backed. The application calls Supabase Auth methods `signInWithPassword`, `signOut`, `resetPasswordForEmail`, `updateUser`, `getSession`, and `onAuthStateChange`; uses PostgREST selects, pagination, upserts, deletes, filters, and single-row verification; and subscribes to realtime changes for sales, expenses, items, and shared records, with a 12-second polling fallback. It also calls the Supabase Edge Function `fozan-branch-account-setup` to provision branch credentials.
+
+The current additive Firebase adapter is not a drop-in replacement: it does not yet implement the legacy shared-record envelope/tombstone semantics, all Auth recovery/password-update flows, the server-side branch-account setup replacement, or a verified realtime/offline synchronization equivalent. These are explicit application-integration blockers, not PASS items.
+
+### Current execution state
+
+- The open Cloud Shell tab is authenticated as the project operator and targets Firebase project `fozan-printing-press`; the Firestore Native database exists in `asia-south1`.
+- The available browser connector can read the Cloud Shell tab but cannot type into the terminal or execute commands. No source export, backup, dry run, or Firestore write has been executed in that terminal during this run.
+- The migration runner has been hardened to create timestamped JSON/CSV backups with SHA-256 manifests, record exact exclusion IDs/reasons, sanitize payroll fields from staff documents, and compare fields before treating an existing Firestore document as an idempotent match.
+- The app remains Supabase-backed; no Firebase application cutover has occurred.
