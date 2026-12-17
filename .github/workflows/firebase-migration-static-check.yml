@@ -1,0 +1,34 @@
+name: Firebase migration static checks
+
+on:
+  push:
+    branches:
+      - firebase-migration-staging
+    paths:
+      - "firebase-migration/**"
+      - ".github/workflows/firebase-migration-static-check.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "firebase-migration/**"
+      - ".github/workflows/firebase-migration-static-check.yml"
+
+jobs:
+  static-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check firebase-migration/scripts/cloud-shell-migrate.mjs
+          node --check firebase-migration/scripts/transform-supabase-export.mjs
+          node --check firebase-migration/scripts/validate-candidate.mjs
+          node --check firebase-migration/scripts/firebase-data-adapter.js
+      - name: Validate JSON mapping
+        run: node -e "JSON.parse(require('node:fs').readFileSync('firebase-migration/scripts/migration-map.json','utf8'))"
+      - name: Check whitespace errors
+        run: git diff --check
