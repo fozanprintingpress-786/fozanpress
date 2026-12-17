@@ -40,7 +40,6 @@ The secret is held only in the current shell environment. Do not run `echo $SUPA
 ## 3. Export and dry-run (no Firestore writes)
 
 ```bash
-node firebase-migration/scripts/cloud-shell-migrate.mjs --export-only
 node firebase-migration/scripts/cloud-shell-migrate.mjs
 ```
 
@@ -55,6 +54,35 @@ Expected baseline source counts from the latest read-only audit were:
 - total 1,925
 
 The audited exclusion IDs are `mw2d43hdrho5rf` (description identifies Advance Salary) and `mwi162n0gprjr4` (the `taken_by` value carries the explicit `FOZAN_STAFF:…:advance` marker). The runner now requires exactly these two IDs; a changed exclusion set is a hard stop. Expected migration counts are 1,351 sales, 239 expenses, 4 basic employee records, 89 items, and 240 shared records = 1,923 documents. All four staff documents are retained, but payroll fields `monthly_salary`, `leave_by_month`, `paid_by_month`, `advance_by_month`, and `custom_fields` are omitted from the Firestore candidate because Salary Payments/Salary Advance are out of scope. If counts differ, an ID is missing, or validation reports any error, stop. Do not use `--apply` until the backup files, checksums, exclusions, and dry-run report have been reviewed.
+
+## 3A. Back up the database schema and policies
+
+The JSON/CSV REST export is a row backup; it is not a schema-only dump. Before declaring the backup complete, use the Supabase dashboard's database connection details in Cloud Shell. Keep the database password out of command history and remove the temporary password file immediately afterward.
+
+```bash
+command -v pg_dump
+read -p "Supabase DB host: " PGHOST
+read -p "Supabase DB port [5432]: " PGPORT
+PGPORT=${PGPORT:-5432}
+read -p "Supabase DB name [postgres]: " PGDATABASE
+PGDATABASE=${PGDATABASE:-postgres}
+read -p "Supabase DB user: " PGUSER
+read -s -p "Supabase DB password: " PGPASSWORD
+echo
+PGPASSFILE="$(mktemp)"
+chmod 600 "$PGPASSFILE"
+printf '%s:%s:%s:%s:%s\\n' "$PGHOST" "$PGPORT" "$PGDATABASE" "$PGUSER" "$PGPASSWORD" > "$PGPASSFILE"
+unset PGPASSWORD
+export PGPASSFILE
+SCHEMA_DIR="fozan-schema-backup-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -m 700 "$SCHEMA_DIR"
+pg_dump --schema-only --no-owner --no-privileges --host="$PGHOST" --port="$PGPORT" --username="$PGUSER" --dbname="$PGDATABASE" > "$SCHEMA_DIR/schema.sql"
+sha256sum "$SCHEMA_DIR/schema.sql" > "$SCHEMA_DIR/schema.sql.sha256"
+rm -f "$PGPASSFILE"
+unset PGPASSFILE
+```
+
+If `pg_dump` is unavailable, authentication fails, or the dump is empty, stop and resolve that separately. Never report the complete database backup as PASS without this schema/policy snapshot and the verified JSON/CSV files.
 
 ## 4. Apply only after reviewing the dry-run report
 
