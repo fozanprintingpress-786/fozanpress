@@ -27,8 +27,8 @@ jobs:
           node --check firebase-migration/scripts/cloud-shell-migrate.mjs
           node --check firebase-migration/scripts/transform-supabase-export.mjs
           node --check firebase-migration/scripts/validate-candidate.mjs
-          node --check firebase-migration/scripts/firebase-data-adapter.js
+          node --input-type=module --check < firebase-migration/scripts/firebase-data-adapter.js
       - name: Validate JSON mapping
         run: node -e "JSON.parse(require('node:fs').readFileSync('firebase-migration/scripts/migration-map.json','utf8'))"
       - name: Check whitespace errors
-        run: git diff --check
+        run: git diff --check HEAD^ HEAD
