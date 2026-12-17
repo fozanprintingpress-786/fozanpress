@@ -44,9 +44,7 @@ node firebase-migration/scripts/cloud-shell-migrate.mjs --export-only
 node firebase-migration/scripts/cloud-shell-migrate.mjs
 ```
 
-The script writes local, permission-restricted files:
-- `fozan-supabase-export.local.json` — private source export; do not upload or commit.
-- `fozan-migration-report.local.json` — counts, excluded rows, and validation errors.
+Each run creates a new private folder named `fozan-backup-<timestamp>/` (directory mode 0700; files mode 0600). It contains one JSON and one CSV export for each of the five source tables, `SHA256-MANIFEST.json` with byte lengths and SHA-256 hashes, and `fozan-migration-report.json`. Files are created with exclusive-create semantics; existing backups are not overwritten. Keep this folder outside Git and do not upload it to the repository. The report lists the exact excluded expense IDs and reasons. The raw JSON/CSV backup still contains the full source snapshot, including excluded rows, so the original data is preserved in the backup.
 
 Expected baseline source counts from the latest read-only audit were:
 - sales 1,351
@@ -56,7 +54,7 @@ Expected baseline source counts from the latest read-only audit were:
 - shared records 240
 - total 1,925
 
-If the counts differ, stop and reconcile the new source counts. If there are validation errors, stop and resolve them. Do not use `--apply` until the dry-run report is clean and expected counts have been reconciled.
+The audited exclusion IDs are `mw2d43hdrho5rf` (description identifies Advance Salary) and `mwi162n0gprjr4` (the `taken_by` value carries the explicit `FOZAN_STAFF:…:advance` marker). The runner now requires exactly these two IDs; a changed exclusion set is a hard stop. Expected migration counts are 1,351 sales, 239 expenses, 4 basic employee records, 89 items, and 240 shared records = 1,923 documents. All four staff documents are retained, but payroll fields `monthly_salary`, `leave_by_month`, `paid_by_month`, `advance_by_month`, and `custom_fields` are omitted from the Firestore candidate because Salary Payments/Salary Advance are out of scope. If counts differ, an ID is missing, or validation reports any error, stop. Do not use `--apply` until the backup files, checksums, exclusions, and dry-run report have been reviewed.
 
 ## 4. Apply only after reviewing the dry-run report
 
@@ -70,7 +68,9 @@ The runner resumes safely after an interrupted run: previously migrated matching
 
 ## 5. Verify before application cutover
 
-- Confirm Firestore collections `sales`, `expenses`, `staff`, `items`, and `shared_records` contain the expected counts.
+- Confirm Firestore collections `sales` (1,351), `expenses` (239), `staff` (4), `items` (89), and `shared_records` (240) contain the expected counts.
+- Verify every JSON/CSV backup against `SHA256-MANIFEST.json`; retain the backup securely outside the repository.
+- Obtain a separate schema-only database dump (including RLS policies) through the authorized Supabase Postgres connection before calling the overall backup complete; the REST export alone is not a schema backup.
 - Compare each branch's records and sample invoices, payments/receipts, expenses, staff, items, quotations, and shared records against Supabase.
 - Confirm `user_profiles` and Firebase Auth users are unchanged.
 - Test Admin, Head Office (branch 1), and Bahria Enclave (branch 2) access with real signed-in accounts.
