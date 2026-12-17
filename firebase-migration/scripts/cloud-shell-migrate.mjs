@@ -5,7 +5,8 @@
  * Requires: Node 20+, gcloud CLI, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
  * Firebase auth: gcloud auth login && gcloud config set project fozan-printing-press
  */
-import { writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const PROJECT = 'fozan-printing-press';
@@ -66,7 +67,12 @@ const encode = value => {
 };
 const docIdOk = id => id && id !== '.' && id !== '..' && !id.includes('/') && !/^__.*__$/.test(id);
 const markerText = row => [row.record_type,row.module,row.kind,row.category,row.type].filter(Boolean).join(' ').replace(/[_-]+/g,' ');
-const isExcluded = (table, row) => excluded.test(markerText(row)) || (table === 'fozan_expenses' && (/salary/i.test(String(row.description ?? '')) || /advance/i.test(String(row.taken_by ?? ''))));
+const exclusionReason = (table, row) => {
+  if (excluded.test(markerText(row))) return 'salary-module-marker';
+  if (table === 'fozan_expenses' && /salary/i.test(String(row.description ?? ''))) return 'salary-advance-description';
+  if (table === 'fozan_expenses' && /\\[\\[FOZAN_STAFF:[^\\]]+:advance\\]\\]/i.test(String(row.taken_by ?? ''))) return 'staff-salary-advance-reference';
+  return null;
+};
 
 const exported = {};
 for (const table of Object.keys(tables)) {
@@ -76,19 +82,45 @@ for (const table of Object.keys(tables)) {
     throw new Error(`Safety stop: ${table} expected ${EXPECTED_SOURCE_ROWS[table]} rows from the audited snapshot, received ${exported[table].length}. No Firestore writes were attempted.`);
   }
 }
-const exportPath = 'fozan-supabase-export.local.json';
-await writeFile(exportPath, JSON.stringify(exported, null, 2), { flag: 'w', mode: 0o600 });
+const backupDir = 'fozan-backup-' + new Date().toISOString().replace(/[:.]/g, '-');
+await mkdir(backupDir, { recursive: false, mode: 0o700 });
+const backupFiles = [];
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+const csvCell = value => {
+  const text = value === null || value === undefined ? '' : (typeof value === 'object' ? JSON.stringify(value) : String(value));
+  return '"' + text.replace(/"/g, '""') + '"';
+};
+for (const [table, rows] of Object.entries(exported)) {
+  const json = JSON.stringify(rows, null, 2) + '\n';
+  const jsonName = table + '.json';
+  await writeFile(backupDir + '/' + jsonName, json, { flag: 'wx', mode: 0o600 });
+  const columns = [...new Set(rows.flatMap(row => Object.keys(row)))];
+  const csv = [columns.map(csvCell).join(','), ...rows.map(row => columns.map(column => csvCell(row[column])).join(','))].join('\n') + '\n';
+  const csvName = table + '.csv';
+  await writeFile(backupDir + '/' + csvName, csv, { flag: 'wx', mode: 0o600 });
+  for (const name of [jsonName, csvName]) {
+    const bytes = await readFile(backupDir + '/' + name);
+    backupFiles.push({ file: name, bytes: bytes.length, sha256: sha256(bytes) });
+  }
+}
+const backupManifest = { createdAt: new Date().toISOString(), sourceProject: SOURCE_PROJECT, rowCounts: Object.fromEntries(Object.entries(exported).map(([k,v])=>[k,v.length])), files: backupFiles };
+await writeFile(backupDir + '/SHA256-MANIFEST.json', JSON.stringify(backupManifest, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
 const docs = [];
 const counts = {};
 const skipped = {};
+const excludedRecords = [];
 const errors = [];
 for (const [table, spec] of Object.entries(tables)) {
   counts[spec.collection] = 0;
   skipped[table] = 0;
+  const seenIds = new Set();
   for (const row of exported[table]) {
-    if (isExcluded(table, row)) { skipped[table]++; continue; }
+    const reason = exclusionReason(table, row);
+    if (reason) { skipped[table]++; excludedRecords.push({ table, id: String(row.id ?? ''), reason }); continue; }
     const id = String(row.id ?? '');
     if (!docIdOk(id)) { errors.push(`${table}: missing/invalid id ${id}`); continue; }
+    if (seenIds.has(id)) { errors.push(`${table}/${id}: duplicate source document ID`); continue; }
+    seenIds.add(id);
     const data = structuredClone(row);
     if (data.branch_id !== undefined && data.branch_id !== null) data.branch_id = String(data.branch_id);
     if (spec.branchScoped && !['1','2'].includes(String(data.branch_id ?? ''))) {
@@ -103,8 +135,8 @@ for (const [table, spec] of Object.entries(tables)) {
     } catch (e) { errors.push(`${table}/${id}: ${e.message}`); }
   }
 }
-const report = { mode: APPLY ? 'apply-requested' : 'dry-run', sourceProject: SOURCE_PROJECT, targetProject: PROJECT, exportedRows: Object.fromEntries(Object.entries(exported).map(([k,v])=>[k,v.length])), targetCounts: counts, excludedRows: skipped, documentCount: docs.length, errors };
-await writeFile('fozan-migration-report.local.json', JSON.stringify(report, null, 2), { flag: 'w', mode: 0o600 });
+const report = { mode: APPLY ? 'apply-requested' : 'dry-run', sourceProject: SOURCE_PROJECT, targetProject: PROJECT, backupDir, backupManifest, exportedRows: Object.fromEntries(Object.entries(exported).map(([k,v])=>[k,v.length])), targetCounts: counts, excludedRows: skipped, excludedRecords, documentCount: docs.length, errors };
+await writeFile(backupDir + '/fozan-migration-report.json', JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
 console.log(JSON.stringify(report, null, 2));
 if (errors.length) throw new Error('Validation errors found. No Firestore writes were attempted.');
 if (EXPORT_ONLY) { console.log('Export-only complete; no Firestore writes.'); process.exit(0); }
@@ -127,7 +159,11 @@ for (const doc of docs) {
   const meta = existing.fields?._migration?.mapValue?.fields || {};
   const sameSource = meta.source_project?.stringValue === SOURCE_PROJECT &&
     meta.source_table?.stringValue && meta.source_id?.stringValue === doc.id;
-  if (sameSource) { alreadyMigrated++; continue; }
+  if (sameSource) {
+    const stable = value => JSON.stringify(value, (key, child) => child && typeof child === 'object' && !Array.isArray(child) ? Object.fromEntries(Object.keys(child).sort().map(k => [k, child[k]])) : child);
+    if (stable(existing.fields || {}) !== stable(doc.fields)) throw new Error(`CONFLICT: ${doc.collection}/${doc.id} has a matching migration marker but different field values. No overwrite performed.`);
+    alreadyMigrated++; continue;
+  }
   throw new Error(`CONFLICT: ${doc.collection}/${doc.id} already exists and is not marked as this source record. No overwrite performed.`);
 }
 console.log(`Preflight: ${pending.length} new documents; ${alreadyMigrated} already migrated; no existing records will be overwritten.`);
