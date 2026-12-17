@@ -117,8 +117,8 @@ The current additive Firebase adapter is not a drop-in replacement: it does not 
 
 ## Final staging verification — 2026-12-17
 
-- Latest static-check workflow run: `50121513567`, conclusion **success**. It passed Node syntax checks for the Cloud Shell runner, offline transformer, validator, and modular Firebase adapter, plus JSON parsing for the migration map.
-- Latest Vercel staging preview: **READY**, deployment `dpl_DUZg4aAUHwnhh1MfPWJS6KcAtheL`, commit `6ad041cda8acf5cafbad780358ee6ad8108fcc7c`, URL https://fozanpress-iq2uecyyt-fozan-printing-press.vercel.app.
+- Latest static-check workflow run: `50121654288`, conclusion **success**. It passed Node syntax checks for the Cloud Shell runner, offline transformer, validator, and modular Firebase adapter, plus JSON parsing for the migration map.
+- Latest Vercel staging preview: **READY**, deployment `dpl_46WM5wTgQAHoxxrFbXGCsFG8cyMi`, commit `39a0c01577fb5391ccbeb93529bb9cf21ad8d7e9`, URL https://fozanpress-keo9on5r4-fozan-printing-press.vercel.app.
 - GitHub staging branch was 35 commits ahead of `main`, 0 commits behind at this verification point. No merge or write to `main` was performed. No merge or write to `main` was performed.
 - Read-only ID/branch audit: every source table has zero missing IDs, zero duplicate IDs, and zero invalid branch IDs. Verified counts: sales 1,351; expenses 241; staff 4; items 89; shared records 240.
 - Expected in-scope Firestore documents: sales 1,351; expenses 239; staff 4 (basic fields only); items 89; shared records 240; total 1,923.
@@ -132,3 +132,6 @@ The current additive Firebase adapter is not a drop-in replacement: it does not 
 - The offline transformer and validator now enforce the same two exact excluded expense IDs, exact 1,923 target collection counts, and staff payroll-field exclusions as the Cloud Shell runner.
 - Latest observed static-check run `50121513567` passed syntax checks and migration-map JSON parsing after those changes.
 - Latest observed preview deployment for that code commit was READY: `dpl_DUZg4aAUHwnhh1MfPWJS6KcAtheL`.
+
+- The offline transformer and validator were aligned with the Cloud Shell runner; the final CI run passed after those changes.
+- Final staging comparison at this point: 37 commits ahead of `main`, 0 behind. The production branch remains untouched.
