@@ -42,9 +42,13 @@ Production branch: `main` (must remain unchanged until acceptance)
 - Implement Firebase Auth login/reset, Firestore repositories, branch-scoped security, realtime listeners, offline behavior, and data migration tooling.
 - Run tests on the staging branch and compare source/target record counts before any production switch.
 
-## Current status
+## Current status — 2026-12-17
 
-This commit is an audit/plan only. It does not change application behavior, does not migrate data, does not change Supabase, and does not deploy anything.
+The staging branch contains the audit, guarded Cloud Shell migration runner, offline transformer/validator, modular Firebase adapter candidate, operator runbook, and static-check workflow. The staging branch has a READY Vercel preview and the static-check workflow passes.
+
+The source audit verified 1,925 rows. Exactly two Salary Advance expense rows are excluded, producing an expected 1,923-document Firestore candidate. All four basic employee records are retained with payroll-related fields omitted.
+
+**Not complete:** the Cloud Shell row export/backup/schema dump/dry-run/apply have not been executed; the Firebase adapter is not wired into the existing nine-part V2.8.340 application; Firestore rules and full application workflows have not passed Emulator/end-to-end tests. Production `main`, Supabase, and Vercel production remain unchanged.
 
 
 
