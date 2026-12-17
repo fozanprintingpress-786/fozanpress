@@ -1,0 +1,14 @@
+{
+  "name": "fozan-press-firebase-migration",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate:dry": "node migrate.mjs",
+    "migrate:apply": "node migrate.mjs --apply"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.89.0",
+    "firebase-admin": "^13.6.0"
+  }
+}
