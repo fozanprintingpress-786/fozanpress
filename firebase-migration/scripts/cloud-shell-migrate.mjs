@@ -93,7 +93,7 @@ for (const [table, spec] of Object.entries(tables)) {
     try {
       const fields = Object.fromEntries(Object.entries(data).map(([k,v]) => [k, encode(v)]));
       if (Buffer.byteLength(JSON.stringify(fields)) > 1_000_000) throw new Error('Firestore document exceeds 1 MB');
-      docs.push({ collection: spec.collection, id, fields });
+      docs.push({ collection: spec.collection, sourceTable: table, id, fields });
       counts[spec.collection]++;
     } catch (e) { errors.push(`${table}/${id}: ${e.message}`); }
   }
