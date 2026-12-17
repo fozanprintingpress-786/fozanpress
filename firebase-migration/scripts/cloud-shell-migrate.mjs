@@ -70,7 +70,8 @@ const markerText = row => [row.record_type,row.module,row.kind,row.category,row.
 const exclusionReason = (table, row) => {
   if (excluded.test(markerText(row))) return 'salary-module-marker';
   if (table === 'fozan_expenses' && /salary/i.test(String(row.description ?? ''))) return 'salary-advance-description';
-  if (table === 'fozan_expenses' && /\\[\\[FOZAN_STAFF:[^\\]]+:advance\\]\\]/i.test(String(row.taken_by ?? ''))) return 'staff-salary-advance-reference';
+  const staffMarker = String(row.taken_by ?? '').toLowerCase();
+  if (table === 'fozan_expenses' && staffMarker.includes('[[fozan_staff:') && staffMarker.includes(':advance]]')) return 'staff-salary-advance-reference';
   return null;
 };
 
@@ -110,6 +111,7 @@ const counts = {};
 const skipped = {};
 const excludedRecords = [];
 const errors = [];
+const expectedExcludedExpenseIds = new Set(['mw2d43hdrho5rf', 'mwi162n0gprjr4']);
 for (const [table, spec] of Object.entries(tables)) {
   counts[spec.collection] = 0;
   skipped[table] = 0;
@@ -134,6 +136,10 @@ for (const [table, spec] of Object.entries(tables)) {
       counts[spec.collection]++;
     } catch (e) { errors.push(`${table}/${id}: ${e.message}`); }
   }
+}
+const actualExcludedIds = new Set(excludedRecords.filter(item => item.table === 'fozan_expenses').map(item => item.id));
+if (actualExcludedIds.size !== expectedExcludedExpenseIds.size || [...expectedExcludedExpenseIds].some(id => !actualExcludedIds.has(id))) {
+  errors.push('Salary Advance exclusion IDs do not match the audited two-record baseline; stop and reconcile before migration.');
 }
 const report = { mode: APPLY ? 'apply-requested' : 'dry-run', sourceProject: SOURCE_PROJECT, targetProject: PROJECT, backupDir, backupManifest, exportedRows: Object.fromEntries(Object.entries(exported).map(([k,v])=>[k,v.length])), targetCounts: counts, excludedRows: skipped, excludedRecords, documentCount: docs.length, errors };
 await writeFile(backupDir + '/fozan-migration-report.json', JSON.stringify(report, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
